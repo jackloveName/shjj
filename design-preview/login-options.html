@@ -1,0 +1,744 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>拾花借记 · 登录页设计方案</title>
+  <style>
+    :root {
+      --paper: #f4efe3;
+      --paper-2: #fbf8ef;
+      --ink: #17221d;
+      --ink-2: #59645c;
+      --muted: #858b84;
+      --line: #dad3c3;
+      --jade: #2c7a66;
+      --navy: #0c456d;
+      --cyan: #16a8d3;
+      --green: #56b94c;
+      --orange: #f58220;
+      --sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --serif: "Songti SC", "STSong", "Noto Serif CJK SC", serif;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; }
+    body {
+      background: #e9e7df;
+      font-family: var(--sans);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .screen {
+      position: absolute;
+      inset: 0;
+      width: 390px;
+      height: 844px;
+      display: none;
+      overflow: hidden;
+    }
+    .screen.active { display: block; }
+    .content {
+      position: relative;
+      z-index: 2;
+      height: 100%;
+      padding: 24px;
+    }
+    .top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .back {
+      width: 40px;
+      height: 40px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,.62);
+      font: 300 27px/1 Georgia, serif;
+      color: var(--ink-2);
+    }
+    .eyebrow {
+      font-family: "SFMono-Regular", Menlo, monospace;
+      font-size: 9px;
+      letter-spacing: 1.8px;
+      color: var(--muted);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 13px;
+    }
+    .logo-box {
+      width: 56px;
+      height: 56px;
+      padding: 5px;
+      border-radius: 17px;
+      background: #fff;
+      border: 1px solid rgba(30,35,32,.09);
+      box-shadow: 0 10px 28px rgba(13,70,109,.11);
+    }
+    .logo-box img {
+      width: 100%;
+      height: 100%;
+      display: block;
+      border-radius: 13px;
+      object-fit: cover;
+    }
+    .brand-name {
+      font-family: var(--serif);
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: 3px;
+      line-height: 1.2;
+    }
+    .brand-sub {
+      margin-top: 3px;
+      font-size: 9.5px;
+      color: var(--muted);
+      letter-spacing: .8px;
+    }
+    .field-label {
+      font-size: 10px;
+      letter-spacing: 1px;
+      color: #969b94;
+    }
+    .guest {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      font-size: 12px;
+      color: var(--ink-2);
+    }
+    .legal {
+      text-align: center;
+      font-size: 9.5px;
+      color: #9da19b;
+      line-height: 1.7;
+    }
+    .person {
+      position: relative;
+      width: 13px;
+      height: 13px;
+      display: inline-block;
+    }
+    .person::before {
+      content: "";
+      position: absolute;
+      left: 4px;
+      top: 0;
+      width: 5px;
+      height: 5px;
+      border: 1.4px solid currentColor;
+      border-radius: 50%;
+    }
+    .person::after {
+      content: "";
+      position: absolute;
+      left: 1px;
+      bottom: 0;
+      width: 11px;
+      height: 6px;
+      border: 1.4px solid currentColor;
+      border-bottom: 0;
+      border-radius: 8px 8px 0 0;
+    }
+
+    /* ---------- 01 宣纸账页 ---------- */
+    #paper { background: var(--paper); }
+    #paper .brand { margin-top: 22px; }
+    #paper h1 {
+      margin: 43px 0 14px;
+      font-family: var(--serif);
+      font-size: 44px;
+      line-height: 1.12;
+      letter-spacing: .5px;
+      font-weight: 700;
+    }
+    #paper .rule {
+      width: 42px;
+      height: 2px;
+      background: var(--jade);
+      margin-bottom: 16px;
+    }
+    #paper .lead {
+      margin: 0;
+      font-size: 12.5px;
+      line-height: 1.85;
+      color: #707871;
+    }
+    #paper .tabs {
+      display: flex;
+      gap: 24px;
+      align-items: center;
+      margin-top: 33px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--line);
+      position: relative;
+    }
+    #paper .tabs::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      bottom: -1px;
+      width: 64px;
+      height: 2px;
+      background: var(--ink);
+    }
+    #paper .tab {
+      font-size: 13px;
+      color: #949992;
+    }
+    #paper .tab.active {
+      color: var(--ink);
+      font-weight: 700;
+    }
+    #paper .form { margin-top: 24px; }
+    #paper .paper-field { margin-bottom: 22px; }
+    #paper .field-row {
+      display: flex;
+      align-items: center;
+      gap: 13px;
+      padding: 9px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    #paper .prefix {
+      width: 42px;
+      color: #2f3a34;
+      font-weight: 600;
+      font-size: 13px;
+    }
+    #paper .divider {
+      width: 1px;
+      height: 19px;
+      background: var(--line);
+    }
+    #paper .value {
+      flex: 1;
+      font-size: 14.5px;
+      letter-spacing: .5px;
+    }
+    #paper .options {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 13px;
+      font-size: 11.5px;
+      color: #757e77;
+    }
+    #paper .check {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    #paper .check-box {
+      width: 17px;
+      height: 17px;
+      border-radius: 5px;
+      background: var(--jade);
+      display: grid;
+      place-items: center;
+    }
+    #paper .check-box::after {
+      content: "";
+      width: 8px;
+      height: 4px;
+      border-left: 1.5px solid white;
+      border-bottom: 1.5px solid white;
+      transform: rotate(-45deg) translateY(-1px);
+    }
+    #paper .link { color: var(--jade); }
+    #paper .primary {
+      width: 100%;
+      height: 52px;
+      margin-top: 25px;
+      border: 0;
+      border-radius: 9px;
+      background: var(--jade);
+      color: #f7fbf8;
+      font-family: var(--sans);
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 1px;
+      box-shadow: 0 13px 24px rgba(44,122,102,.16);
+    }
+    #paper .footer {
+      position: absolute;
+      left: 24px;
+      right: 24px;
+      bottom: 20px;
+    }
+    #paper .guest { margin-bottom: 20px; }
+
+    /* ---------- 02 品牌拼贴 ---------- */
+    #collage { background: #f8fbf9; }
+    #collage .blob {
+      position: absolute;
+      border-radius: 50%;
+      z-index: 0;
+    }
+    #collage .cyan {
+      width: 235px;
+      height: 235px;
+      right: -70px;
+      top: -70px;
+      background: var(--cyan);
+    }
+    #collage .green {
+      width: 137px;
+      height: 137px;
+      left: -48px;
+      top: 151px;
+      background: var(--green);
+    }
+    #collage .orange {
+      width: 79px;
+      height: 79px;
+      right: 34px;
+      top: 162px;
+      background: var(--orange);
+      border-radius: 26px;
+    }
+    #collage .hero {
+      position: relative;
+      z-index: 2;
+      padding-top: 17px;
+    }
+    #collage .secure {
+      font-family: "SFMono-Regular", Menlo, monospace;
+      font-size: 9px;
+      letter-spacing: 1px;
+      color: var(--navy);
+    }
+    #collage .hero-main {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      margin-top: 22px;
+    }
+    #collage h1 {
+      margin: 0;
+      font-family: var(--serif);
+      color: var(--navy);
+      font-size: 39px;
+      line-height: 1.14;
+      letter-spacing: .2px;
+    }
+    #collage .big-icon {
+      width: 106px;
+      height: 106px;
+      padding: 7px;
+      flex: 0 0 auto;
+      background: #fff;
+      border-radius: 29px;
+      box-shadow: 0 15px 32px rgba(12,62,101,.16);
+    }
+    #collage .big-icon img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      border-radius: 22px;
+    }
+    #collage .tags {
+      display: flex;
+      gap: 7px;
+      margin-top: 18px;
+    }
+    #collage .tag {
+      padding: 5px 9px;
+      border-radius: 20px;
+      font-size: 9.5px;
+      color: #405057;
+    }
+    #collage .tag.g { background: rgba(86,185,76,.13); }
+    #collage .tag.c { background: rgba(22,168,211,.12); }
+    #collage .tag.o { background: rgba(245,130,32,.12); }
+    #collage .sheet {
+      position: absolute;
+      z-index: 3;
+      top: 314px;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      border-radius: 34px 34px 0 0;
+      background: #fcfdfc;
+      padding: 24px 24px 18px;
+      box-shadow: 0 -9px 32px rgba(12,62,101,.08);
+    }
+    #collage .sheet-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+    #collage .sheet-title h2 {
+      margin: 0;
+      font: 700 24px var(--serif);
+      color: var(--navy);
+      letter-spacing: 2px;
+    }
+    #collage .sheet-title span {
+      font-size: 9.5px;
+      color: #7d8d91;
+    }
+    #collage .tabs {
+      margin-top: 16px;
+      height: 45px;
+      padding: 4px;
+      border-radius: 14px;
+      background: #eaf0ef;
+      display: flex;
+    }
+    #collage .tab {
+      flex: 1;
+      display: grid;
+      place-items: center;
+      font-size: 12.5px;
+      color: #607177;
+    }
+    #collage .tab.active {
+      background: #0c4a73;
+      color: #fff;
+      font-weight: 600;
+      border-radius: 11px;
+    }
+    #collage .field {
+      height: 58px;
+      margin-top: 12px;
+      padding: 0 13px;
+      border-radius: 15px;
+      border: 1px solid #dde8e4;
+      background: #f1f6f4;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    #collage .field .prefix {
+      width: 39px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #324c51;
+    }
+    #collage .field .vline {
+      width: 1px;
+      height: 20px;
+      background: #d7e2de;
+    }
+    #collage .field .value {
+      flex: 1;
+      font-size: 14px;
+      color: #23393d;
+    }
+    #collage .primary {
+      width: 100%;
+      height: 50px;
+      margin-top: 15px;
+      border: 0;
+      border-radius: 14px;
+      background: var(--orange);
+      color: white;
+      font: 700 14px var(--sans);
+      letter-spacing: 1px;
+    }
+    #collage .footer {
+      position: absolute;
+      left: 24px;
+      right: 24px;
+      bottom: 17px;
+    }
+    #collage .footer .legal {
+      font-size: 9px;
+      color: #859397;
+    }
+    #collage .footer .guest {
+      margin-bottom: 13px;
+      font-size: 11px;
+      color: #66777b;
+    }
+
+    /* ---------- 03 墨色夜账 ---------- */
+    #night {
+      background: #0e1714;
+      color: #f1eee3;
+    }
+    #night .glow-green,
+    #night .glow-blue {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(6px);
+    }
+    #night .glow-green {
+      width: 310px;
+      height: 310px;
+      right: -95px;
+      top: -125px;
+      background: radial-gradient(circle, rgba(85,185,72,.24), transparent 68%);
+    }
+    #night .glow-blue {
+      width: 300px;
+      height: 300px;
+      left: -130px;
+      bottom: 40px;
+      background: radial-gradient(circle, rgba(16,170,221,.19), transparent 68%);
+    }
+    #night .content {
+      padding-top: 14px;
+      padding-bottom: 20px;
+    }
+    #night .back {
+      background: rgba(255,255,255,.06);
+      border-color: #314039;
+      color: #e8e5da;
+    }
+    #night .secure {
+      padding: 7px 10px;
+      border-radius: 20px;
+      background: #1b2924;
+      border: 1px solid #2a3933;
+      font: 8.5px "SFMono-Regular", Menlo, monospace;
+      letter-spacing: 1.1px;
+      color: #b3c2bb;
+    }
+    #night .brand { margin-top: 31px; }
+    #night .brand-name { color: #f0ede2; font-size: 23px; }
+    #night .brand-sub { color: #8b9b94; }
+    #night .logo-box {
+      background: #f8f6ed;
+      border: 0;
+      box-shadow: 0 12px 25px rgba(89,192,164,.2);
+    }
+    #night h1 {
+      margin: 42px 0 12px;
+      font-family: var(--serif);
+      font-size: 38px;
+      line-height: 1.22;
+      font-weight: 700;
+      letter-spacing: .4px;
+    }
+    #night .lead {
+      margin: 0;
+      font-size: 12px;
+      line-height: 1.75;
+      color: #8e9e96;
+    }
+    #night .panel {
+      margin-top: 31px;
+      padding: 16px 16px 18px;
+      border-radius: 22px;
+      background: #17211d;
+      border: 1px solid #29362f;
+    }
+    #night .tabs {
+      height: 45px;
+      padding: 4px;
+      display: flex;
+      border-radius: 13px;
+      background: #101915;
+    }
+    #night .tab {
+      flex: 1;
+      display: grid;
+      place-items: center;
+      font-size: 12px;
+      color: #83938c;
+    }
+    #night .tab.active {
+      background: #59c0a4;
+      color: #0e1714;
+      border-radius: 10px;
+      font-weight: 700;
+    }
+    #night .field {
+      height: 55px;
+      margin-top: 10px;
+      padding: 0 13px;
+      border-radius: 13px;
+      border: 1px solid #2b3932;
+      background: #101915;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    #night .field:first-of-type { margin-top: 16px; }
+    #night .dot-icon {
+      width: 16px;
+      height: 16px;
+      border: 1.5px solid #6aa591;
+      border-radius: 5px;
+    }
+    #night .value {
+      flex: 1;
+      color: #d6ded8;
+      font-size: 13.5px;
+      letter-spacing: .4px;
+    }
+    #night .primary {
+      width: 100%;
+      height: 50px;
+      margin-top: 15px;
+      border: 0;
+      border-radius: 13px;
+      background: #59c0a4;
+      color: #0e1714;
+      font: 700 13.5px var(--sans);
+      letter-spacing: .5px;
+    }
+    #night .footer {
+      position: absolute;
+      left: 24px;
+      right: 24px;
+      bottom: 20px;
+      color: #9daaa4;
+    }
+    #night .guest {
+      margin-bottom: 14px;
+      font-size: 11.5px;
+      color: #9daaa4;
+    }
+    #night .legal { color: #5d6d66; font-size: 9.3px; }
+  </style>
+</head>
+<body>
+  <main class="screen" id="paper">
+    <div class="content">
+      <div class="top">
+        <div class="back">‹</div>
+        <div class="eyebrow">SHIHUA LEDGER · 01</div>
+      </div>
+      <div class="brand">
+        <div class="logo-box"><img src="../assets/branding/app_icon_master.png" alt=""></div>
+        <div>
+          <div class="brand-name">拾花借记</div>
+          <div class="brand-sub">借出去的，都记得回来</div>
+        </div>
+      </div>
+      <h1>回来，把<br>日常拾起。</h1>
+      <div class="rule"></div>
+      <p class="lead">人情账不必算得冷冰冰。<br>登录后，把每一笔往来安稳收好。</p>
+      <div class="tabs">
+        <span class="tab active">密码登录</span>
+        <span class="tab">验证码登录</span>
+      </div>
+      <div class="form">
+        <div class="paper-field">
+          <div class="field-label">手机号</div>
+          <div class="field-row">
+            <span class="prefix">+86</span>
+            <span class="divider"></span>
+            <span class="value">138 8888 8888</span>
+          </div>
+        </div>
+        <div class="paper-field">
+          <div class="field-label">密码</div>
+          <div class="field-row">
+            <span class="prefix">密码</span>
+            <span class="divider"></span>
+            <span class="value">••••••••</span>
+          </div>
+        </div>
+        <div class="options">
+          <span class="check"><span class="check-box"></span>记住手机号</span>
+          <span class="link">忘记密码？</span>
+        </div>
+        <button class="primary">继续登录　→</button>
+      </div>
+      <div class="footer">
+        <div class="guest"><span class="person"></span>先以游客身份进入</div>
+        <div class="legal">登录即表示同意《用户协议》与《隐私政策》</div>
+      </div>
+    </div>
+  </main>
+
+  <main class="screen" id="collage">
+    <div class="blob cyan"></div>
+    <div class="blob green"></div>
+    <div class="blob orange"></div>
+    <div class="content">
+      <div class="hero">
+        <div class="top">
+          <div class="back">‹</div>
+          <div class="secure">PROTECTED · 安全登录</div>
+        </div>
+        <div class="hero-main">
+          <h1>把往来，<br>记得清楚。</h1>
+          <div class="big-icon"><img src="../assets/branding/app_icon_master.png" alt=""></div>
+        </div>
+        <div class="tags">
+          <span class="tag g">●　物品借还</span>
+          <span class="tag c">●　金钱往来</span>
+          <span class="tag o">●　人情分寸</span>
+        </div>
+      </div>
+    </div>
+    <section class="sheet">
+      <div class="sheet-title">
+        <h2>登录</h2>
+        <span>还没有账号？验证码自动注册</span>
+      </div>
+      <div class="tabs">
+        <span class="tab active">密码登录</span>
+        <span class="tab">验证码登录</span>
+      </div>
+      <div class="field">
+        <span class="prefix">+86</span>
+        <span class="vline"></span>
+        <span class="value">138 8888 8888</span>
+      </div>
+      <div class="field">
+        <span class="prefix">密码</span>
+        <span class="vline"></span>
+        <span class="value">••••••••</span>
+      </div>
+      <button class="primary">继续登录　→</button>
+      <div class="footer">
+        <div class="guest"><span class="person"></span>先以游客身份进入</div>
+        <div class="legal">登录即表示同意《用户协议》与《隐私政策》</div>
+      </div>
+    </section>
+  </main>
+
+  <main class="screen" id="night">
+    <div class="glow-green"></div>
+    <div class="glow-blue"></div>
+    <div class="content">
+      <div class="brand">
+        <div class="logo-box"><img src="../assets/branding/app_icon_master.png" alt=""></div>
+        <div>
+          <div class="brand-name">拾花借记</div>
+          <div class="brand-sub">只属于你的往来账本</div>
+        </div>
+      </div>
+      <h1>拾起日常，<br>也算清心意。</h1>
+      <p class="lead">借还、金钱与人情，都安静地收在这里。</p>
+      <div class="panel">
+        <div class="tabs">
+          <span class="tab active">密码登录</span>
+          <span class="tab">验证码登录</span>
+        </div>
+        <div class="field">
+          <span class="dot-icon"></span>
+          <span class="value">138 8888 8888</span>
+        </div>
+        <div class="field">
+          <span class="dot-icon"></span>
+          <span class="value">••••••••</span>
+        </div>
+        <button class="primary">进入我的账本　→</button>
+      </div>
+      <div class="footer">
+        <div class="guest"><span class="person"></span>先以游客身份进入</div>
+        <div class="legal">登录即表示同意《用户协议》与《隐私政策》</div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const screen = new URLSearchParams(location.search).get("variant") || "paper";
+    document.getElementById(screen).classList.add("active");
+  </script>
+</body>
+</html>

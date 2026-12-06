@@ -1,0 +1,1561 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=390, initial-scale=1">
+  <title>拾花借记 · 首页设计感提案</title>
+  <style>
+    @font-face {
+      font-family: "MaterialIcons";
+      src: url("file:///Users/a1/Developer/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf") format("opentype");
+      font-style: normal;
+      font-weight: 400;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    html,
+    body {
+      width: 390px;
+      height: 844px;
+      margin: 0;
+      overflow: hidden;
+      background: #f7f3e8;
+      color: #1d241f;
+      font-family: "PingFang SC", "Hiragino Sans GB", sans-serif;
+    }
+
+    .screen {
+      position: absolute;
+      inset: 0;
+      width: 390px;
+      height: 844px;
+      display: none;
+      overflow: hidden;
+    }
+
+    .screen.active {
+      display: block;
+    }
+
+    .serif {
+      font-family: "Songti SC", "STSongti-SC-Regular", serif;
+    }
+
+    .mi {
+      display: inline-block;
+      font-family: "MaterialIcons";
+      font-size: 21px;
+      font-style: normal;
+      font-weight: normal;
+      line-height: 1;
+      white-space: nowrap;
+      direction: ltr;
+    }
+
+    .brand {
+      position: absolute;
+      left: 18px;
+      top: 18px;
+      display: flex;
+      align-items: center;
+      z-index: 5;
+    }
+
+    .brand img {
+      width: 34px;
+      height: 34px;
+      border-radius: 11px;
+      box-shadow: 0 6px 14px rgba(35, 43, 37, .1);
+    }
+
+    .brand-name {
+      margin-left: 9px;
+      font-family: "Songti SC", serif;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: .08em;
+    }
+
+    .brand-note {
+      margin-left: 8px;
+      padding-left: 8px;
+      border-left: 1px solid rgba(72, 83, 75, .2);
+      color: #879088;
+      font-size: 7.5px;
+      letter-spacing: .12em;
+    }
+
+    .top-actions {
+      position: absolute;
+      right: 18px;
+      top: 18px;
+      z-index: 5;
+      display: flex;
+      gap: 8px;
+    }
+
+    .round-button {
+      width: 34px;
+      height: 34px;
+      display: grid;
+      place-items: center;
+      border-radius: 11px;
+      border: 1px solid #ddd5c4;
+      background: rgba(255, 253, 246, .82);
+      color: #526059;
+    }
+
+    .avatar {
+      width: 34px;
+      height: 34px;
+      display: grid;
+      place-items: center;
+      border-radius: 11px;
+      background: #e0eee8;
+      color: #2c7a66;
+      font-family: "Songti SC", serif;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .eyebrow {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #7c857e;
+      font-size: 8.5px;
+      font-weight: 600;
+      letter-spacing: .14em;
+    }
+
+    .eyebrow::before {
+      content: "";
+      width: 18px;
+      height: 1px;
+      background: #2c7a66;
+    }
+
+    .section-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #414c45;
+      font-family: "Songti SC", serif;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: .08em;
+    }
+
+    .section-title::before {
+      content: "";
+      width: 2px;
+      height: 14px;
+      border-radius: 2px;
+      background: #2c7a66;
+    }
+
+    .section-rule {
+      height: 1px;
+      flex: 1;
+      background: #ddd6c5;
+    }
+
+    .section-link {
+      color: #2c7a66;
+      font-size: 8.5px;
+      font-weight: 600;
+    }
+
+    .dock {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 76px;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      padding: 8px 12px 6px;
+      background: rgba(249, 247, 238, .98);
+      border-top: 1px solid #ded7c6;
+      z-index: 20;
+    }
+
+    .dock-tab {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      color: #8e968f;
+      font-size: 9px;
+    }
+
+    .dock-tab.active {
+      color: #2c7a66;
+      font-weight: 600;
+    }
+
+    .dock-tab.active::before {
+      content: "";
+      position: absolute;
+      top: -8px;
+      width: 20px;
+      height: 2px;
+      border-radius: 2px;
+      background: #2c7a66;
+    }
+
+    .dock-plus {
+      width: 48px;
+      height: 48px;
+      margin-top: -16px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      color: #f5fbf8;
+      background: linear-gradient(145deg, #35846f, #21644f);
+      box-shadow: 0 9px 19px rgba(33, 100, 79, .25), 0 0 0 5px #f9f7ee;
+    }
+
+    .dock-plus .mi {
+      font-size: 25px;
+    }
+
+    /* Direction 1: editorial home */
+    .editorial {
+      background:
+        radial-gradient(circle at 88% 12%, rgba(87, 153, 128, .09), transparent 26%),
+        #f7f3e8;
+      color: #1d241f;
+    }
+
+    .editorial .intro {
+      position: absolute;
+      left: 18px;
+      top: 67px;
+      width: 354px;
+    }
+
+    .editorial h1 {
+      margin: 9px 0 0;
+      font-family: "Songti SC", serif;
+      font-size: 26px;
+      line-height: 1.32;
+      letter-spacing: .02em;
+    }
+
+    .editorial h1 span {
+      position: relative;
+      color: #2c745f;
+    }
+
+    .editorial h1 span::after {
+      content: "";
+      position: absolute;
+      left: -1px;
+      right: -1px;
+      bottom: 1px;
+      height: 5px;
+      background: rgba(88, 174, 146, .13);
+      z-index: -1;
+    }
+
+    .editorial .tabs {
+      position: absolute;
+      left: 31px;
+      top: 174px;
+      display: flex;
+      gap: 4px;
+      z-index: 3;
+    }
+
+    .editorial .tab {
+      height: 28px;
+      padding: 0 10px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      border-radius: 9px 9px 0 0;
+      border: 1px solid rgba(77, 84, 76, .13);
+      border-bottom: 0;
+      font-family: "Songti SC", serif;
+      font-size: 8.5px;
+      font-weight: 600;
+    }
+
+    .editorial .tab b {
+      font-family: "SF Mono", Menlo, monospace;
+      font-size: 8px;
+    }
+
+    .editorial .tab:nth-child(1) {
+      color: #2c745f;
+      background: #dcebe4;
+    }
+
+    .editorial .tab:nth-child(2) {
+      color: #a4782c;
+      background: #f1e5c7;
+    }
+
+    .editorial .tab:nth-child(3) {
+      color: #50697d;
+      background: #e0e8ef;
+    }
+
+    .editorial .summary {
+      position: absolute;
+      left: 18px;
+      top: 200px;
+      width: 354px;
+      height: 125px;
+      padding: 13px 15px 10px;
+      border: 1px solid #dcd5c3;
+      border-radius: 18px;
+      background: rgba(255, 253, 247, .95);
+      box-shadow: 0 12px 27px rgba(45, 52, 45, .065);
+    }
+
+    .editorial .summary-head {
+      display: flex;
+      align-items: center;
+      color: #737c75;
+      font-size: 8.5px;
+      font-weight: 600;
+      letter-spacing: .1em;
+    }
+
+    .editorial .summary-head::before {
+      content: "";
+      width: 2px;
+      height: 12px;
+      margin-right: 8px;
+      border-radius: 2px;
+      background: #2c7a66;
+    }
+
+    .editorial .summary-head .eye {
+      width: 27px;
+      height: 27px;
+      margin-left: auto;
+      display: grid;
+      place-items: center;
+      border-radius: 9px;
+      color: #66726a;
+      background: #f2eee4;
+    }
+
+    .editorial .summary-main {
+      display: flex;
+      align-items: flex-end;
+      margin-top: 4px;
+    }
+
+    .editorial .currency {
+      margin-right: 5px;
+      padding-bottom: 3px;
+      color: #6d776f;
+      font-family: "SF Mono", Menlo, monospace;
+      font-size: 13px;
+    }
+
+    .editorial .amount {
+      font-family: "SF Mono", Menlo, monospace;
+      font-size: 31px;
+      line-height: 1;
+      font-weight: 500;
+      letter-spacing: -.035em;
+    }
+
+    .editorial .summary-note {
+      margin-left: auto;
+      padding-bottom: 2px;
+      color: #8a928b;
+      font-size: 8px;
+    }
+
+    .editorial .summary-foot {
+      position: absolute;
+      left: 15px;
+      right: 15px;
+      bottom: 10px;
+      padding-top: 7px;
+      display: flex;
+      align-items: center;
+      border-top: 1px solid #ebe4d7;
+      color: #8b938c;
+      font-size: 8px;
+    }
+
+    .editorial .summary-foot span {
+      margin-left: auto;
+      color: #2c7a66;
+      font-weight: 600;
+    }
+
+    .editorial .today {
+      position: absolute;
+      left: 18px;
+      top: 350px;
+      width: 354px;
+    }
+
+    .editorial .today .section-title {
+      margin-bottom: 10px;
+    }
+
+    .editorial .hero-task {
+      position: relative;
+      height: 97px;
+      padding: 14px 14px 13px 16px;
+      display: flex;
+      align-items: flex-start;
+      overflow: hidden;
+      border-radius: 18px;
+      background:
+        linear-gradient(120deg, rgba(255,255,255,.5), transparent 48%),
+        #f5e6e0;
+      border: 1px solid rgba(184, 84, 64, .14);
+    }
+
+    .editorial .hero-task::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 15px;
+      bottom: 15px;
+      width: 3px;
+      border-radius: 0 3px 3px 0;
+      background: #b74a35;
+    }
+
+    .editorial .task-icon {
+      width: 48px;
+      height: 48px;
+      flex: 0 0 48px;
+      display: grid;
+      place-items: center;
+      border-radius: 15px;
+      color: #a4503c;
+      background: rgba(255,255,255,.45);
+    }
+
+    .editorial .task-icon .mi {
+      font-size: 26px;
+    }
+
+    .editorial .task-copy {
+      min-width: 0;
+      margin-left: 12px;
+      flex: 1;
+    }
+
+    .editorial .task-kicker {
+      color: #b64b36;
+      font-size: 8px;
+      font-weight: 600;
+      letter-spacing: .08em;
+    }
+
+    .editorial .task-copy b {
+      display: block;
+      margin-top: 5px;
+      font-family: "Songti SC", serif;
+      font-size: 15px;
+      line-height: 1.3;
+    }
+
+    .editorial .task-copy small {
+      display: block;
+      margin-top: 4px;
+      color: #8c756c;
+      font-size: 8.5px;
+    }
+
+    .editorial .remind {
+      align-self: flex-end;
+      padding: 7px 10px;
+      border-radius: 9px;
+      color: white;
+      background: #b54d39;
+      font-size: 9px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .editorial .task-row {
+      height: 52px;
+      margin-top: 8px;
+      padding: 0 13px;
+      display: flex;
+      align-items: center;
+      border-radius: 15px;
+      background: #fffdf7;
+      border: 1px solid #ddd6c5;
+    }
+
+    .editorial .cash-mark {
+      width: 29px;
+      height: 29px;
+      margin-right: 10px;
+      display: grid;
+      place-items: center;
+      border-radius: 9px;
+      color: #9f742b;
+      background: #f2e8cc;
+      font-family: "Songti SC", serif;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .editorial .task-row b {
+      font-size: 11.5px;
+    }
+
+    .editorial .task-row small {
+      display: block;
+      margin-top: 3px;
+      color: #909890;
+      font-size: 8px;
+    }
+
+    .editorial .task-tag {
+      margin-left: auto;
+      padding: 3px 6px;
+      border-radius: 5px;
+      color: #9d742e;
+      background: #f8efd8;
+      font-family: "Songti SC", serif;
+      font-size: 8px;
+    }
+
+    .editorial .recent {
+      position: absolute;
+      left: 18px;
+      top: 530px;
+      width: 354px;
+    }
+
+    .editorial .recent-head {
+      margin-bottom: 9px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .editorial .timeline {
+      position: relative;
+      padding-left: 17px;
+    }
+
+    .editorial .timeline::before {
+      content: "";
+      position: absolute;
+      left: 5px;
+      top: 8px;
+      bottom: 8px;
+      width: 1px;
+      background: #d9d2c2;
+    }
+
+    .editorial .event {
+      position: relative;
+      min-height: 53px;
+      padding: 8px 0;
+      display: flex;
+      align-items: center;
+      border-bottom: 1px solid #e7e0d2;
+    }
+
+    .editorial .event::before {
+      content: "";
+      position: absolute;
+      left: -15px;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      border: 2px solid #f7f3e8;
+      background: #c65a43;
+      box-shadow: 0 0 0 1px #c65a43;
+    }
+
+    .editorial .event:nth-child(2)::before {
+      background: #ae812e;
+      box-shadow: 0 0 0 1px #ae812e;
+    }
+
+    .editorial .event:nth-child(3)::before {
+      background: #3f7e6a;
+      box-shadow: 0 0 0 1px #3f7e6a;
+    }
+
+    .editorial .mini-avatar {
+      width: 32px;
+      height: 32px;
+      margin-right: 10px;
+      display: grid;
+      place-items: center;
+      border-radius: 10px;
+      font-family: "Songti SC", serif;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .editorial .mini-avatar.rose {
+      color: #a6533f;
+      background: #f2ddd6;
+    }
+
+    .editorial .mini-avatar.gold {
+      color: #a1772f;
+      background: #f1e4c5;
+    }
+
+    .editorial .mini-avatar.jade {
+      color: #3f755f;
+      background: #dfebe4;
+    }
+
+    .editorial .event-copy {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .editorial .event-copy b {
+      display: block;
+      font-size: 11.5px;
+    }
+
+    .editorial .event-copy span {
+      display: block;
+      margin-top: 3px;
+      color: #929990;
+      font-size: 8.5px;
+    }
+
+    .editorial .event-amount {
+      font-family: "SF Mono", Menlo, monospace;
+      font-size: 10.5px;
+      font-weight: 600;
+    }
+
+    /* Direction 2: scrapbook ledger */
+    .scrapbook {
+      background:
+        linear-gradient(180deg, #5c6e5f 0 188px, transparent 188px),
+        #f5efdf;
+      color: #1e2520;
+    }
+
+    .scrapbook .brand-note {
+      color: rgba(245, 243, 233, .6);
+      border-color: rgba(245, 243, 233, .25);
+    }
+
+    .scrapbook .brand-name {
+      color: #f4f1e7;
+    }
+
+    .scrapbook .round-button {
+      color: rgba(244, 241, 231, .82);
+      background: rgba(255,255,255,.08);
+      border-color: rgba(255,255,255,.17);
+    }
+
+    .scrapbook .avatar {
+      color: #153c31;
+      background: #a9dbc9;
+    }
+
+    .scrapbook .masthead {
+      position: absolute;
+      left: 19px;
+      top: 74px;
+      width: 340px;
+      color: #f4f1e7;
+    }
+
+    .scrapbook .kicker {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: rgba(244, 241, 231, .58);
+      font-size: 8px;
+      letter-spacing: .14em;
+    }
+
+    .scrapbook .kicker::before {
+      content: "";
+      width: 18px;
+      height: 1px;
+      background: #c6dfd4;
+    }
+
+    .scrapbook h1 {
+      margin: 8px 0 0;
+      font-family: "Songti SC", serif;
+      font-size: 27px;
+      line-height: 1.22;
+      letter-spacing: .04em;
+    }
+
+    .scrapbook .ledger-paper {
+      position: absolute;
+      left: 23px;
+      top: 190px;
+      width: 344px;
+      height: 139px;
+      padding: 17px 17px 12px;
+      border-radius: 5px 18px 17px 17px;
+      background: #fffaf0;
+      border: 1px solid #ded5c1;
+      box-shadow: 0 15px 30px rgba(39, 48, 40, .17);
+      transform: rotate(-1deg);
+    }
+
+    .scrapbook .binder-tab {
+      position: absolute;
+      top: -24px;
+      width: 76px;
+      height: 30px;
+      display: grid;
+      place-items: center;
+      border-radius: 9px 9px 0 0;
+      font-family: "Songti SC", serif;
+      font-size: 8.5px;
+      font-weight: 700;
+    }
+
+    .scrapbook .b1 {
+      left: 14px;
+      color: #2e705b;
+      background: #d5e8df;
+    }
+
+    .scrapbook .b2 {
+      left: 96px;
+      color: #99702b;
+      background: #efdfba;
+    }
+
+    .scrapbook .b3 {
+      left: 178px;
+      color: #4a6478;
+      background: #dce6ed;
+      width: 66px;
+    }
+
+    .scrapbook .ledger-paper .label {
+      display: flex;
+      align-items: center;
+      color: #787f78;
+      font-size: 8px;
+      font-weight: 600;
+      letter-spacing: .1em;
+    }
+
+    .scrapbook .ledger-paper .label::before {
+      content: "";
+      width: 2px;
+      height: 11px;
+      margin-right: 7px;
+      background: #2c7a66;
+    }
+
+    .scrapbook .ledger-paper .label span {
+      margin-left: auto;
+      color: #b34c37;
+      font-family: "Songti SC", serif;
+      letter-spacing: .03em;
+    }
+
+    .scrapbook .big-amount {
+      display: flex;
+      align-items: flex-end;
+      margin-top: 5px;
+    }
+
+    .scrapbook .big-amount .currency {
+      margin-right: 6px;
+      padding-bottom: 3px;
+      color: #777f78;
+      font-family: "SF Mono", Menlo, monospace;
+      font-size: 13px;
+    }
+
+    .scrapbook .big-amount strong {
+      font-family: "SF Mono", Menlo, monospace;
+      font-size: 34px;
+      line-height: .95;
+      font-weight: 500;
+      letter-spacing: -.04em;
+    }
+
+    .scrapbook .big-amount em {
+      margin-left: auto;
+      padding-bottom: 3px;
+      color: #8b928a;
+      font-size: 8px;
+      font-style: normal;
+    }
+
+    .scrapbook .ledger-foot {
+      position: absolute;
+      left: 17px;
+      right: 17px;
+      bottom: 10px;
+      padding-top: 7px;
+      display: flex;
+      border-top: 1px solid #e8e0d1;
+      color: #8f968f;
+      font-size: 8px;
+    }
+
+    .scrapbook .ledger-foot span {
+      margin-left: auto;
+      color: #2c7a66;
+      font-weight: 600;
+    }
+
+    .scrapbook .today {
+      position: absolute;
+      left: 18px;
+      top: 336px;
+      width: 354px;
+    }
+
+    .scrapbook .today-head {
+      margin-bottom: 9px;
+    }
+
+    .scrapbook .task-slips {
+      position: relative;
+      height: 187px;
+    }
+
+    .scrapbook .slip {
+      position: absolute;
+      width: 318px;
+      height: 87px;
+      padding: 13px 14px;
+      border-radius: 17px;
+      border: 1px solid #ddd5c2;
+      background: #fffdf6;
+      box-shadow: 0 9px 20px rgba(43, 48, 40, .065);
+    }
+
+    .scrapbook .slip.one {
+      left: 0;
+      top: 0;
+      transform: rotate(-.6deg);
+      background: #fbede7;
+      border-color: rgba(183, 75, 54, .16);
+    }
+
+    .scrapbook .slip.two {
+      right: 0;
+      top: 94px;
+      transform: rotate(.5deg);
+    }
+
+    .scrapbook .slip-title {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .scrapbook .slip-icon {
+      width: 36px;
+      height: 36px;
+      display: grid;
+      place-items: center;
+      border-radius: 12px;
+    }
+
+    .scrapbook .slip.one .slip-icon {
+      color: #a5503c;
+      background: rgba(255,255,255,.5);
+    }
+
+    .scrapbook .slip.two .slip-icon {
+      color: #9c742e;
+      background: #f2e7cb;
+      font-family: "Songti SC", serif;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .scrapbook .slip-copy {
+      flex: 1;
+    }
+
+    .scrapbook .slip-copy b {
+      display: block;
+      font-family: "Songti SC", serif;
+      font-size: 13.5px;
+    }
+
+    .scrapbook .slip-copy small {
+      display: block;
+      margin-top: 4px;
+      color: #8d837b;
+      font-size: 8.5px;
+    }
+
+    .scrapbook .stamp {
+      padding: 5px 7px;
+      border: 1px solid rgba(181, 77, 57, .45);
+      border-radius: 5px;
+      color: #b54d39;
+      font-family: "Songti SC", serif;
+      font-size: 8px;
+      transform: rotate(3deg);
+    }
+
+    .scrapbook .slip.two .stamp {
+      color: #a1772d;
+      border-color: rgba(161, 119, 45, .35);
+    }
+
+    .scrapbook .recent {
+      position: absolute;
+      left: 18px;
+      top: 536px;
+      width: 354px;
+    }
+
+    .scrapbook .recent-head {
+      margin-bottom: 8px;
+    }
+
+    .scrapbook .recent-row {
+      display: flex;
+      align-items: center;
+      min-height: 52px;
+      padding: 8px 0;
+      border-bottom: 1px solid #e4dccb;
+    }
+
+    .scrapbook .person-mark {
+      width: 33px;
+      height: 33px;
+      margin-right: 10px;
+      display: grid;
+      place-items: center;
+      border-radius: 11px;
+      font-family: "Songti SC", serif;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .scrapbook .recent-row:nth-child(2) .person-mark {
+      color: #a6533f;
+      background: #f2ddd6;
+    }
+
+    .scrapbook .recent-row:nth-child(3) .person-mark {
+      color: #a1772f;
+      background: #f1e4c5;
+    }
+
+    .scrapbook .recent-row:nth-child(4) .person-mark {
+      color: #3f755f;
+      background: #dfebe4;
+    }
+
+    .scrapbook .recent-copy {
+      flex: 1;
+    }
+
+    .scrapbook .recent-copy b {
+      display: block;
+      font-size: 11.5px;
+    }
+
+    .scrapbook .recent-copy small {
+      display: block;
+      margin-top: 3px;
+      color: #919891;
+      font-size: 8px;
+    }
+
+    .scrapbook .recent-copy span {
+      font-family: "SF Mono", Menlo, monospace;
+      font-size: 10px;
+      font-weight: 600;
+    }
+
+    /* Direction 3: immersive ink */
+    .immersive {
+      background: #f6f1e5;
+      color: #1f2722;
+    }
+
+    .immersive .ink-stage {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      height: 323px;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 88% 10%, rgba(91, 186, 156, .22), transparent 31%),
+        linear-gradient(145deg, #21332b, #0f1915 68%, #1c2c24);
+    }
+
+    .immersive .ink-stage::after {
+      content: "";
+      position: absolute;
+      left: 30px;
+      right: 30px;
+      top: 0;
+      bottom: 0;
+      opacity: .18;
+      background: repeating-linear-gradient(90deg, transparent 0 39px, rgba(255,255,255,.15) 39px 40px);
+    }
+
+    .immersive .brand-name {
+      color: #f1eee2;
+    }
+
+    .immersive .brand-note {
+      color: rgba(241, 238, 226, .5);
+      border-color: rgba(241, 238, 226, .18);
+    }
+
+    .immersive .round-button {
+      color: rgba(241, 238, 226, .8);
+      background: rgba(255,255,255,.08);
+      border-color: rgba(255,255,255,.16);
+    }
+
+    .immersive .avatar {
+      color: #152d24;
+      background: #9dd8c3;
+    }
+
+    .immersive .hero {
+      position: absolute;
+      left: 20px;
+      top: 73px;
+      width: 350px;
+      color: #f1eee2;
+      z-index: 3;
+    }
+
+    .immersive .hero .kicker {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: rgba(241,238,226,.6);
+      font-size: 8px;
+      letter-spacing: .14em;
+    }
+
+    .immersive .hero .kicker::before {
+      content: "";
+      width: 18px;
+      height: 1px;
+      background: #80c9b2;
+    }
+
+    .immersive h1 {
+      margin: 9px 0 0;
+      font-family: "Songti SC", serif;
+      font-size: 29px;
+      line-height: 1.3;
+      letter-spacing: .04em;
+    }
+
+    .immersive .hero-meta {
+      display: flex;
+      align-items: flex-end;
+      margin-top: 15px;
+    }
+
+    .immersive .hero-meta .currency {
+      margin-right: 6px;
+      padding-bottom: 4px;
+      color: rgba(241,238,226,.55);
+      font-family: "SF Mono", Menlo, monospace;
+      font-size: 15px;
+    }
+
+    .immersive .hero-meta strong {
+      font-family: "SF Mono", Menlo, monospace;
+      font-size: 38px;
+      line-height: .95;
+      font-weight: 500;
+      letter-spacing: -.04em;
+    }
+
+    .immersive .hero-meta span {
+      margin-left: auto;
+      padding-bottom: 3px;
+      color: rgba(241,238,226,.55);
+      font-size: 8px;
+    }
+
+    .immersive .hero-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      margin-top: 15px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(241,238,226,.14);
+    }
+
+    .immersive .hero-stat + .hero-stat {
+      padding-left: 12px;
+      border-left: 1px solid rgba(241,238,226,.12);
+    }
+
+    .immersive .hero-stat span {
+      display: block;
+      color: rgba(241,238,226,.46);
+      font-size: 7.5px;
+    }
+
+    .immersive .hero-stat b {
+      display: block;
+      margin-top: 3px;
+      font-family: "SF Mono", Menlo, monospace;
+      font-size: 10.5px;
+      font-weight: 500;
+    }
+
+    .immersive .today-deck {
+      position: absolute;
+      left: 18px;
+      top: 290px;
+      width: 354px;
+      height: 260px;
+      z-index: 5;
+    }
+
+    .immersive .task-main {
+      position: absolute;
+      left: 0;
+      top: 13px;
+      width: 301px;
+      height: 122px;
+      padding: 15px 15px 13px;
+      border-radius: 19px;
+      background: #fffdf6;
+      border: 1px solid #d9d1bf;
+      box-shadow: 0 15px 33px rgba(24, 31, 26, .16);
+    }
+
+    .immersive .task-main::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 17px;
+      bottom: 17px;
+      width: 3px;
+      border-radius: 0 3px 3px 0;
+      background: #b64c37;
+    }
+
+    .immersive .task-main .kicker {
+      color: #b64c37;
+      font-size: 8px;
+      font-weight: 600;
+      letter-spacing: .08em;
+    }
+
+    .immersive .task-main h2 {
+      margin: 5px 0 0;
+      font-family: "Songti SC", serif;
+      font-size: 16px;
+    }
+
+    .immersive .task-main p {
+      margin: 5px 0 0;
+      color: #8c948d;
+      font-size: 8.5px;
+      line-height: 1.45;
+    }
+
+    .immersive .task-main .actions {
+      display: flex;
+      align-items: center;
+      margin-top: 12px;
+    }
+
+    .immersive .task-main .primary {
+      padding: 7px 12px;
+      border-radius: 9px;
+      color: #fff;
+      background: #b54c38;
+      font-size: 9px;
+      font-weight: 600;
+    }
+
+    .immersive .task-main .secondary {
+      margin-left: 8px;
+      color: #69736c;
+      font-size: 9px;
+    }
+
+    .immersive .seal-ticket {
+      position: absolute;
+      right: 0;
+      top: 35px;
+      width: 74px;
+      height: 103px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      border-radius: 15px;
+      background: #e9dfc6;
+      border: 1px solid #d8c9a8;
+      color: #8e682c;
+      transform: rotate(3deg);
+    }
+
+    .immersive .seal-ticket strong {
+      font-family: "Songti SC", serif;
+      font-size: 22px;
+    }
+
+    .immersive .seal-ticket span {
+      margin-top: 4px;
+      font-size: 7.5px;
+      letter-spacing: .06em;
+    }
+
+    .immersive .cash-line {
+      position: absolute;
+      left: 0;
+      top: 143px;
+      width: 330px;
+      height: 55px;
+      padding: 0 14px;
+      display: flex;
+      align-items: center;
+      border-radius: 16px;
+      background: #fffdf6;
+      border: 1px solid #dcd4c2;
+    }
+
+    .immersive .cash-mark {
+      width: 31px;
+      height: 31px;
+      margin-right: 10px;
+      display: grid;
+      place-items: center;
+      border-radius: 9px;
+      color: #a1772f;
+      background: #f1e4c5;
+      font-family: "Songti SC", serif;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .immersive .cash-copy {
+      flex: 1;
+    }
+
+    .immersive .cash-copy b {
+      display: block;
+      font-size: 11.5px;
+    }
+
+    .immersive .cash-copy small {
+      display: block;
+      margin-top: 3px;
+      color: #909890;
+      font-size: 8px;
+    }
+
+    .immersive .cash-amount {
+      font-family: "SF Mono", Menlo, monospace;
+      font-size: 10.5px;
+      font-weight: 600;
+    }
+
+    .immersive .recent {
+      position: absolute;
+      left: 18px;
+      top: 575px;
+      width: 354px;
+    }
+
+    .immersive .recent .section-title {
+      margin-bottom: 8px;
+    }
+
+    .immersive .timeline-row {
+      min-height: 54px;
+      padding: 8px 0;
+      display: flex;
+      align-items: center;
+      border-bottom: 1px solid #e5dece;
+    }
+
+    .immersive .mini-avatar {
+      width: 33px;
+      height: 33px;
+      margin-right: 10px;
+      display: grid;
+      place-items: center;
+      border-radius: 11px;
+      font-family: "Songti SC", serif;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .immersive .mini-avatar.one {
+      color: #a6533f;
+      background: #f2ddd6;
+    }
+
+    .immersive .mini-avatar.two {
+      color: #a1772f;
+      background: #f1e4c5;
+    }
+
+    .immersive .mini-avatar.three {
+      color: #3f755f;
+      background: #dfebe4;
+    }
+
+    .immersive .recent-copy {
+      flex: 1;
+    }
+
+    .immersive .recent-copy b {
+      display: block;
+      font-size: 11.5px;
+    }
+
+    .immersive .recent-copy span {
+      display: block;
+      margin-top: 3px;
+      color: #929990;
+      font-size: 8px;
+    }
+
+    .immersive .recent-amount {
+      font-family: "SF Mono", Menlo, monospace;
+      font-size: 10.5px;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <main class="screen editorial" data-option="1">
+    <header class="brand">
+      <img src="file:///Users/a1/Desktop/WangYuJing/Project/shjj/assets/branding/app_icon_master.png" alt="">
+      <div class="brand-name">拾花借记</div>
+      <div class="brand-note">PRIVATE LEDGER</div>
+    </header>
+    <div class="top-actions">
+      <div class="round-button"><span class="mi">&#xe44f;</span></div>
+      <div class="avatar">拾</div>
+    </div>
+
+    <section class="intro">
+      <div class="eyebrow">12 月 05 日 · 星期五</div>
+      <h1>今天，有<span>两件事</span><br>适合轻轻说清。</h1>
+    </section>
+
+    <div class="tabs">
+      <div class="tab">待收回 <b>¥2,000</b></div>
+      <div class="tab">待归还 <b>¥500</b></div>
+      <div class="tab">在外 <b>3 件</b></div>
+    </div>
+    <section class="summary">
+      <div class="summary-head">
+        净往来 · NET BALANCE
+        <span class="eye"><span class="mi">&#xe6be;</span></span>
+      </div>
+      <div class="summary-main">
+        <span class="currency">¥</span>
+        <span class="amount">1,500</span>
+        <span class="summary-note">对方净欠我 · 4 笔未结</span>
+      </div>
+      <div class="summary-foot">
+        账目有往来，心意有回响
+        <span>查看总账 <span class="mi" style="font-size:10px;vertical-align:-1px">&#xe443;</span></span>
+      </div>
+    </section>
+
+    <section class="today">
+      <div class="section-title">今天，先做这些 <div class="section-rule"></div><span class="section-link">全部 2 项</span></div>
+      <div class="hero-task">
+        <div class="task-icon"><span class="mi">&#xe0bf;</span></div>
+        <div class="task-copy">
+          <div class="task-kicker">逾期 2 天 · 最值得先说</div>
+          <b>小满的《山茶文具店》</b>
+          <small>已经在外 32 天，约定 11 月 30 日归还</small>
+        </div>
+        <button class="remind">写句提醒</button>
+      </div>
+      <div class="task-row">
+        <div class="cash-mark">金</div>
+        <div><b>老周的 ¥2,000</b><small>借出 18 天 · 今天到期</small></div>
+        <span class="task-tag">今天到期</span>
+      </div>
+    </section>
+
+    <section class="recent">
+      <div class="recent-head">
+        <div class="section-title">最近往来</div>
+        <div class="section-rule"></div>
+        <span class="section-link">全部记录 ›</span>
+      </div>
+      <div class="timeline">
+        <div class="event">
+          <div class="mini-avatar rose">满</div>
+          <div class="event-copy"><b>林小满</b><span>《山茶文具店》 · 借出 32 天</span></div>
+          <div class="event-amount">¥320</div>
+        </div>
+        <div class="event">
+          <div class="mini-avatar gold">周</div>
+          <div class="event-copy"><b>老周</b><span>借款 · 借出 18 天</span></div>
+          <div class="event-amount">+¥2,000</div>
+        </div>
+        <div class="event">
+          <div class="mini-avatar jade">晚</div>
+          <div class="event-copy"><b>苏晚</b><span>借款 · 借入 6 天</span></div>
+          <div class="event-amount">−¥500</div>
+        </div>
+      </div>
+    </section>
+
+    <nav class="dock">
+      <div class="dock-tab active"><span class="mi">&#xe5da;</span><span>首页</span></div>
+      <div class="dock-tab"><span class="mi">&#xe34a;</span><span>物品库</span></div>
+      <div class="dock-tab"><div class="dock-plus"><span class="mi">&#xe047;</span></div><span>记一笔</span></div>
+      <div class="dock-tab"><span class="mi">&#xe491;</span><span>我的</span></div>
+    </nav>
+  </main>
+
+  <main class="screen scrapbook" data-option="2">
+    <header class="brand">
+      <img src="file:///Users/a1/Desktop/WangYuJing/Project/shjj/assets/branding/app_icon_master.png" alt="">
+      <div class="brand-name">拾花借记</div>
+      <div class="brand-note">DAILY NOTES</div>
+    </header>
+    <div class="top-actions">
+      <div class="round-button"><span class="mi">&#xe44f;</span></div>
+      <div class="avatar">拾</div>
+    </div>
+
+    <section class="masthead">
+      <div class="kicker">今日手账 · 12 / 05</div>
+      <h1>把往来，<br>收进日子里。</h1>
+    </section>
+
+    <section class="ledger-paper">
+      <div class="binder-tab b1">待收回 ¥2,000</div>
+      <div class="binder-tab b2">待归还 ¥500</div>
+      <div class="binder-tab b3">在外 3 件</div>
+      <div class="label">净往来 · NET BALANCE <span>4 笔未结</span></div>
+      <div class="big-amount"><span class="currency">¥</span><strong>1,500</strong><em>对方净欠我</em></div>
+      <div class="ledger-foot">账目有往来，心意有回响 <span>查看总账 ›</span></div>
+    </section>
+
+    <section class="today">
+      <div class="today-head"><div class="section-title">今天要回应的 <div class="section-rule"></div><span class="section-link">2 件</span></div></div>
+      <div class="task-slips">
+        <article class="slip one">
+          <div class="slip-title">
+            <div class="slip-icon"><span class="mi">&#xe0bf;</span></div>
+            <div class="slip-copy"><b>小满的《山茶文具店》</b><small>在外 32 天 · 约定 11 月 30 日归还</small></div>
+            <span class="stamp">逾期 2 天</span>
+          </div>
+        </article>
+        <article class="slip two">
+          <div class="slip-title">
+            <div class="slip-icon">金</div>
+            <div class="slip-copy"><b>老周的 ¥2,000</b><small>借出 18 天 · 今天到期</small></div>
+            <span class="stamp">今天到期</span>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="recent">
+      <div class="recent-head"><div class="section-title">最近往来 <div class="section-rule"></div><span class="section-link">全部记录 ›</span></div></div>
+      <div class="recent-row"><div class="person-mark">满</div><div class="recent-copy"><b>林小满</b><small>《山茶文具店》 · 借出 32 天</small></div><span>¥320</span></div>
+      <div class="recent-row"><div class="person-mark">周</div><div class="recent-copy"><b>老周</b><small>借款 · 借出 18 天</small></div><span>+¥2,000</span></div>
+      <div class="recent-row"><div class="person-mark">晚</div><div class="recent-copy"><b>苏晚</b><small>借款 · 借入 6 天</small></div><span>−¥500</span></div>
+    </section>
+
+    <nav class="dock">
+      <div class="dock-tab active"><span class="mi">&#xe5da;</span><span>首页</span></div>
+      <div class="dock-tab"><span class="mi">&#xe34a;</span><span>物品库</span></div>
+      <div class="dock-tab"><div class="dock-plus"><span class="mi">&#xe047;</span></div><span>记一笔</span></div>
+      <div class="dock-tab"><span class="mi">&#xe491;</span><span>我的</span></div>
+    </nav>
+  </main>
+
+  <main class="screen immersive" data-option="3">
+    <section class="ink-stage"></section>
+    <header class="brand">
+      <img src="file:///Users/a1/Desktop/WangYuJing/Project/shjj/assets/branding/app_icon_master.png" alt="">
+      <div class="brand-name">拾花借记</div>
+      <div class="brand-note">PRIVATE LEDGER</div>
+    </header>
+    <div class="top-actions">
+      <div class="round-button"><span class="mi">&#xe44f;</span></div>
+      <div class="avatar">拾</div>
+    </div>
+
+    <section class="hero">
+      <div class="kicker">今日账页 · 12 / 05</div>
+      <h1>人来人往，<br>都安静地在这里。</h1>
+      <div class="hero-meta"><span class="currency">¥</span><strong>1,500</strong><span>对方净欠我 · 4 笔未结</span></div>
+      <div class="hero-stats">
+        <div class="hero-stat"><span>待收回</span><b>¥2,000</b></div>
+        <div class="hero-stat"><span>待归还</span><b>¥500</b></div>
+        <div class="hero-stat"><span>在外物品</span><b>3 件</b></div>
+      </div>
+    </section>
+
+    <section class="today-deck">
+      <article class="task-main">
+        <div class="kicker">逾期 2 天 · 最值得先说</div>
+        <h2>小满的《山茶文具店》</h2>
+        <p>已经在外 32 天，约定 11 月 30 日归还</p>
+        <div class="actions"><span class="primary">写一句提醒</span><span class="secondary">已经归还</span></div>
+      </article>
+      <aside class="seal-ticket"><strong>2</strong><span>今天待办</span></aside>
+      <div class="cash-line">
+        <div class="cash-mark">金</div>
+        <div class="cash-copy"><b>老周 · ¥2,000</b><small>借出 18 天 · 今天到期</small></div>
+        <span class="cash-amount">+¥2,000</span>
+      </div>
+    </section>
+
+    <section class="recent">
+      <div class="section-title">最近往来 <div class="section-rule"></div><span class="section-link">全部记录 ›</span></div>
+      <div class="timeline-row"><div class="mini-avatar one">满</div><div class="recent-copy"><b>林小满</b><span>《山茶文具店》 · 借出 32 天</span></div><span class="recent-amount">¥320</span></div>
+      <div class="timeline-row"><div class="mini-avatar two">周</div><div class="recent-copy"><b>老周</b><span>借款 · 借出 18 天</span></div><span class="recent-amount">+¥2,000</span></div>
+      <div class="timeline-row"><div class="mini-avatar three">晚</div><div class="recent-copy"><b>苏晚</b><span>借款 · 借入 6 天</span></div><span class="recent-amount">−¥500</span></div>
+    </section>
+
+    <nav class="dock">
+      <div class="dock-tab active"><span class="mi">&#xe5da;</span><span>首页</span></div>
+      <div class="dock-tab"><span class="mi">&#xe34a;</span><span>物品库</span></div>
+      <div class="dock-tab"><div class="dock-plus"><span class="mi">&#xe047;</span></div><span>记一笔</span></div>
+      <div class="dock-tab"><span class="mi">&#xe491;</span><span>我的</span></div>
+    </nav>
+  </main>
+
+  <script>
+    const selected = new URLSearchParams(location.search).get("option") || "1";
+    document.querySelectorAll(".screen").forEach((node) => {
+      node.classList.toggle("active", node.dataset.option === selected);
+    });
+  </script>
+</body>
+</html>

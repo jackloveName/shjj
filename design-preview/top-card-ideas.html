@@ -1,0 +1,501 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=390, initial-scale=1">
+  <title>拾花借记 · 顶部卡片方向</title>
+  <style>
+    @font-face {
+      font-family: "MaterialIcons";
+      src: url("file:///Users/a1/Developer/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf") format("opentype");
+      font-style: normal;
+      font-weight: 400;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    html,
+    body {
+      width: 390px;
+      height: 844px;
+      margin: 0;
+      overflow: hidden;
+      background: #faf8ef;
+      color: #1e2320;
+      font-family: "PingFang SC", "Hiragino Sans GB", sans-serif;
+    }
+
+    .screen {
+      position: absolute;
+      inset: 0;
+      width: 390px;
+      height: 844px;
+      display: none;
+      overflow: hidden;
+    }
+
+    .screen.active {
+      display: block;
+    }
+
+    .base {
+      position: absolute;
+      inset: 0;
+      width: 390px;
+      height: 844px;
+      object-fit: cover;
+      object-position: top center;
+    }
+
+    .erase {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 46px;
+      height: 198px;
+      background:
+        radial-gradient(circle at 15% 25%, rgba(191, 169, 112, .035), transparent 30%),
+        #faf8ef;
+      z-index: 3;
+    }
+
+    .mi {
+      display: inline-block;
+      font-family: "MaterialIcons";
+      font-size: 18px;
+      font-weight: normal;
+      font-style: normal;
+      line-height: 1;
+      letter-spacing: normal;
+      text-transform: none;
+      white-space: nowrap;
+      word-wrap: normal;
+      direction: ltr;
+    }
+
+    .serif {
+      font-family: "Songti SC", "STSongti-SC-Regular", serif;
+    }
+
+    /* A. Quiet paper summary */
+    .quiet-summary {
+      position: absolute;
+      z-index: 5;
+      top: 66px;
+      left: 18px;
+      width: 354px;
+      height: 141px;
+      padding: 13px 15px 12px;
+      border-radius: 20px;
+      border: 1px solid #dbd4c3;
+      background:
+        linear-gradient(150deg, rgba(255,255,255,.63), transparent 47%),
+        #fffdf6;
+      box-shadow: 0 12px 29px rgba(43, 51, 45, .075);
+    }
+
+    .summary-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #717a74;
+      font-size: 9px;
+      font-weight: 600;
+      letter-spacing: .13em;
+    }
+
+    .summary-head::before {
+      content: "";
+      width: 2px;
+      height: 12px;
+      border-radius: 2px;
+      background: #2c7a66;
+    }
+
+    .summary-head .status {
+      margin-left: auto;
+      color: #879087;
+      font-weight: 400;
+      letter-spacing: .02em;
+    }
+
+    .summary-head .eye {
+      width: 28px;
+      height: 28px;
+      margin-left: 1px;
+      display: grid;
+      place-items: center;
+      border-radius: 9px;
+      color: #5e6962;
+      background: #f3efe4;
+    }
+
+    .summary-main {
+      display: flex;
+      align-items: flex-end;
+      margin-top: 5px;
+    }
+
+    .summary-main .currency {
+      margin-right: 5px;
+      padding-bottom: 3px;
+      color: #6d7770;
+      font-family: "SF Mono", Menlo, monospace;
+      font-size: 14px;
+    }
+
+    .summary-main .amount {
+      font-family: "SF Mono", Menlo, monospace;
+      font-size: 31px;
+      font-weight: 500;
+      line-height: 1;
+      letter-spacing: -.03em;
+    }
+
+    .summary-main .count {
+      margin-left: auto;
+      padding-bottom: 2px;
+      color: #9a5c39;
+      font-family: "Songti SC", serif;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .summary-bottom {
+      height: 31px;
+      margin-top: 7px;
+      display: grid;
+      grid-template-columns: 1.16fr .9fr .94fr;
+      align-items: end;
+      border-top: 1px solid #ebe5d7;
+    }
+
+    .summary-cell {
+      padding-top: 7px;
+    }
+
+    .summary-cell + .summary-cell {
+      padding-left: 12px;
+      border-left: 1px solid #eee8dc;
+    }
+
+    .summary-cell span {
+      display: block;
+      color: #929991;
+      font-size: 8.5px;
+    }
+
+    .summary-cell b {
+      display: block;
+      margin-top: 2px;
+      font-family: "SF Mono", Menlo, monospace;
+      font-size: 10.5px;
+      font-weight: 600;
+      color: #39423d;
+    }
+
+    /* B. Compact ink cover */
+    .ink-cover {
+      position: absolute;
+      z-index: 5;
+      top: 66px;
+      left: 18px;
+      width: 354px;
+      height: 141px;
+      overflow: hidden;
+      border-radius: 23px;
+      color: #f1eee2;
+      background:
+        radial-gradient(circle at 86% 4%, rgba(88, 190, 161, .24), transparent 38%),
+        linear-gradient(135deg, #2e3b35, #19231f 63%, #28352f);
+      box-shadow: 0 14px 29px rgba(22, 35, 28, .23);
+    }
+
+    .ink-cover::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      opacity: .22;
+      background: repeating-linear-gradient(90deg, transparent 0 29px, rgba(255,255,255,.08) 29px 30px);
+    }
+
+    .ink-top {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      padding: 14px 15px 0;
+      color: rgba(241, 238, 226, .6);
+      font-size: 8.5px;
+      letter-spacing: .15em;
+    }
+
+    .ink-top .date {
+      margin-left: auto;
+      color: rgba(241, 238, 226, .45);
+      font-family: "SF Mono", Menlo, monospace;
+      letter-spacing: .08em;
+    }
+
+    .ink-copy {
+      position: relative;
+      z-index: 2;
+      margin: 6px 0 0 15px;
+      font-size: 20px;
+      line-height: 1.35;
+      letter-spacing: .04em;
+    }
+
+    .ink-copy em {
+      color: #7dd1b8;
+      font-style: normal;
+    }
+
+    .ink-seal {
+      position: absolute;
+      top: 34px;
+      right: 17px;
+      width: 55px;
+      height: 55px;
+      display: grid;
+      place-items: center;
+      border-radius: 18px;
+      border: 1px solid rgba(238, 194, 125, .38);
+      background: rgba(255, 255, 255, .045);
+      color: #e6bc75;
+      transform: rotate(3deg);
+    }
+
+    .ink-seal .mi {
+      font-size: 25px;
+    }
+
+    .ink-stats {
+      position: absolute;
+      left: 15px;
+      right: 15px;
+      bottom: 13px;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding-top: 9px;
+      border-top: 1px solid rgba(241, 238, 226, .14);
+      color: rgba(241, 238, 226, .54);
+      font-size: 8.5px;
+    }
+
+    .ink-stats strong {
+      margin-left: 3px;
+      color: #f1eee2;
+      font-family: "SF Mono", Menlo, monospace;
+      font-size: 11px;
+      font-weight: 500;
+    }
+
+    .ink-stats .more {
+      margin-left: auto;
+      color: #7dd1b8;
+      font-weight: 600;
+    }
+
+    /* C. Cardless editorial ledger */
+    .editorial-ledger {
+      position: absolute;
+      z-index: 5;
+      top: 63px;
+      left: 18px;
+      width: 354px;
+      height: 155px;
+      padding: 10px 0 9px;
+      border-top: 1px solid #d8d0bd;
+      border-bottom: 1px solid #e1dac9;
+      background:
+        linear-gradient(90deg, rgba(250,248,239,0) 0 18px, rgba(44,122,102,.85) 18px 20px, rgba(250,248,239,0) 20px),
+        transparent;
+    }
+
+    .editorial-top {
+      display: flex;
+      align-items: flex-start;
+      padding-left: 30px;
+    }
+
+    .editorial-label {
+      color: #6d7770;
+      font-size: 9px;
+      font-weight: 600;
+      letter-spacing: .14em;
+    }
+
+    .editorial-label b {
+      display: block;
+      margin-top: 5px;
+      color: #959d96;
+      font-size: 8px;
+      font-weight: 400;
+      letter-spacing: .03em;
+    }
+
+    .editorial-amount {
+      display: flex;
+      align-items: flex-end;
+      margin-top: 7px;
+      padding-left: 30px;
+    }
+
+    .editorial-amount .currency {
+      margin-right: 6px;
+      padding-bottom: 3px;
+      color: #68736c;
+      font-family: "SF Mono", Menlo, monospace;
+      font-size: 15px;
+    }
+
+    .editorial-amount .number {
+      font-family: "SF Mono", Menlo, monospace;
+      font-size: 36px;
+      line-height: .95;
+      font-weight: 500;
+      letter-spacing: -.035em;
+    }
+
+    .pending-stamp {
+      width: 52px;
+      height: 52px;
+      margin-left: auto;
+      margin-top: -4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      border-radius: 7px;
+      border: 1.5px solid rgba(187, 68, 47, .72);
+      color: #b64d38;
+      transform: rotate(3deg);
+    }
+
+    .pending-stamp strong {
+      font-family: "Songti SC", serif;
+      font-size: 19px;
+      line-height: 1;
+    }
+
+    .pending-stamp span {
+      margin-top: 3px;
+      font-family: "Songti SC", serif;
+      font-size: 8px;
+    }
+
+    .editorial-foot {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 12px 0 0 30px;
+      padding-top: 9px;
+      border-top: 1px solid #e1dac9;
+      color: #7d867f;
+      font-size: 8.5px;
+    }
+
+    .editorial-foot strong {
+      color: #4a544e;
+      font-weight: 600;
+    }
+
+    .editorial-foot .dot {
+      width: 3px;
+      height: 3px;
+      border-radius: 50%;
+      background: #c5bdab;
+    }
+
+    .editorial-foot .next {
+      margin-left: auto;
+      color: #2c7a66;
+      font-weight: 600;
+    }
+
+    .mask-note {
+      position: absolute;
+      z-index: 5;
+      top: 228px;
+      right: 3px;
+      color: #9ba29b;
+      font-size: 7px;
+      letter-spacing: .05em;
+    }
+  </style>
+</head>
+<body>
+  <main class="screen" data-option="1">
+    <img class="base" src="file:///Users/a1/Desktop/WangYuJing/Project/shjj/build/nav-balanced.png" alt="">
+    <div class="erase"></div>
+    <section class="quiet-summary">
+      <div class="summary-head">
+        净往来 · NET BALANCE
+        <span class="status">对方净欠我 · 4 笔未结</span>
+        <span class="eye"><span class="mi">&#xe6be;</span></span>
+      </div>
+      <div class="summary-main">
+        <span class="currency">¥</span>
+        <span class="amount">1,500</span>
+        <span class="count">还有 2 件事</span>
+      </div>
+      <div class="summary-bottom">
+        <div class="summary-cell"><span>待收回</span><b>¥2,000</b></div>
+        <div class="summary-cell"><span>待归还</span><b>¥500</b></div>
+        <div class="summary-cell"><span>在外物品</span><b>3 件</b></div>
+      </div>
+    </section>
+  </main>
+
+  <main class="screen" data-option="2">
+    <img class="base" src="file:///Users/a1/Desktop/WangYuJing/Project/shjj/build/nav-balanced.png" alt="">
+    <div class="erase"></div>
+    <section class="ink-cover">
+      <div class="ink-top">今日账页 · DAILY LEDGER <span class="date">12 / 05</span></div>
+      <div class="ink-copy serif">今天有 <em>2 件事</em>，<br>适合轻轻说清。</div>
+      <div class="ink-seal"><span class="mi">&#xe0bf;</span></div>
+      <div class="ink-stats">
+        <span>净往来<strong>¥1,500</strong></span>
+        <span>在外<strong>3 件</strong></span>
+        <span class="more">展开总账 ›</span>
+      </div>
+    </section>
+  </main>
+
+  <main class="screen" data-option="3">
+    <img class="base" src="file:///Users/a1/Desktop/WangYuJing/Project/shjj/build/nav-balanced.png" alt="">
+    <div class="erase"></div>
+    <section class="editorial-ledger">
+      <div class="editorial-top">
+        <div class="editorial-label">净往来 · 对方净欠我<b>共 4 笔未结清</b></div>
+        <div class="pending-stamp"><strong>2</strong><span>件待开口</span></div>
+      </div>
+      <div class="editorial-amount">
+        <span class="currency">¥</span>
+        <span class="number">1,500</span>
+      </div>
+      <div class="editorial-foot">
+        <strong>待收回 ¥2,000</strong>
+        <i class="dot"></i>
+        <strong>待归还 ¥500</strong>
+        <i class="dot"></i>
+        <span>在外 3 件</span>
+        <span class="next">看明细 ›</span>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const selected = new URLSearchParams(location.search).get("option") || "1";
+    document.querySelectorAll(".screen").forEach((node) => {
+      node.classList.toggle("active", node.dataset.option === selected);
+    });
+  </script>
+</body>
+</html>

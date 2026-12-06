@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>拾花借记 · 物品封面方式</title>
+  <style>
+    :root {
+      --paper: #faf8ef;
+      --card: #fffdf6;
+      --card-2: #f5f1e6;
+      --ink: #1e2320;
+      --ink-2: #454e48;
+      --ink-3: #78817b;
+      --ink-4: #a3aaa4;
+      --line: #e3ddcc;
+      --line-2: #eeeae0;
+      --jade: #2c7a66;
+      --jade-soft: #e2efe9;
+      --gamboge: #a6771b;
+      --gamboge-soft: #f8efd8;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 34px;
+      background:
+        radial-gradient(circle at 8% 8%, rgba(44, 122, 102, .08), transparent 28%),
+        linear-gradient(145deg, #e8e3d5, #f4f0e5);
+      color: var(--ink);
+      font-family: "PingFang SC", "Noto Sans CJK SC", sans-serif;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, 390px);
+      gap: 28px;
+      justify-content: center;
+    }
+
+    .option-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin: 0 2px 10px;
+    }
+
+    .option-name {
+      font-family: "Songti SC", "STSongti-SC-Regular", serif;
+      font-size: 19px;
+      font-weight: 600;
+      letter-spacing: .05em;
+    }
+
+    .option-note {
+      color: var(--ink-3);
+      font-size: 10.5px;
+    }
+
+    .canvas {
+      height: 310px;
+      padding: 18px;
+      border: 1px solid rgba(227, 221, 204, .8);
+      border-radius: 28px;
+      background: var(--paper);
+      box-shadow: 0 18px 42px rgba(68, 60, 42, .08);
+    }
+
+    .page-title {
+      padding-bottom: 12px;
+      color: var(--ink);
+      font-family: "Songti SC", "STSongti-SC-Regular", serif;
+      font-size: 21px;
+      font-weight: 600;
+      text-align: center;
+    }
+
+    .card {
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: var(--card);
+    }
+
+    .preview {
+      display: grid;
+      place-items: center;
+      flex: 0 0 auto;
+      color: var(--jade);
+      background: var(--card-2);
+      border: 1px solid var(--line-2);
+      border-radius: 18px;
+      font-size: 44px;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .btn {
+      display: inline-flex;
+      height: 36px;
+      align-items: center;
+      gap: 5px;
+      padding: 0 11px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--card);
+      color: var(--ink-2);
+      font-size: 11px;
+      font-weight: 500;
+    }
+
+    .btn.primary {
+      color: var(--jade);
+      border-color: rgba(44, 122, 102, .26);
+      background: var(--jade-soft);
+    }
+
+    /* A current */
+    .visual-a {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 14px;
+    }
+
+    .visual-a .preview { width: 96px; height: 96px; }
+
+    .form-line {
+      height: 54px;
+      margin-top: 14px;
+      padding: 0 14px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--card);
+      color: var(--ink-4);
+      font-size: 12px;
+      line-height: 54px;
+    }
+
+    /* B segmented */
+    .segmented-card {
+      padding: 13px;
+    }
+
+    .segmented {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      height: 42px;
+      padding: 4px;
+      border-radius: 12px;
+      background: var(--card-2);
+    }
+
+    .segmented span {
+      display: grid;
+      place-items: center;
+      border-radius: 9px;
+      color: var(--ink-3);
+      font-size: 11px;
+    }
+
+    .segmented .active {
+      color: var(--jade);
+      background: var(--card);
+      border: 1px solid rgba(44, 122, 102, .28);
+      font-weight: 600;
+    }
+
+    .image-slot {
+      display: grid;
+      height: 122px;
+      margin-top: 11px;
+      place-items: center;
+      border: 1px dashed var(--line);
+      border-radius: 13px;
+      background: var(--paper);
+      color: var(--ink-4);
+      font-size: 10px;
+    }
+
+    .icon-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      margin-top: 11px;
+    }
+
+    .icon-cell {
+      display: grid;
+      aspect-ratio: 1;
+      place-items: center;
+      border: 1px solid var(--line-2);
+      border-radius: 11px;
+      background: var(--card-2);
+      color: var(--jade);
+      font-size: 18px;
+    }
+
+    .icon-cell.active {
+      border-color: var(--jade);
+      background: var(--jade-soft);
+    }
+
+    /* C banner */
+    .banner-card {
+      overflow: hidden;
+    }
+
+    .banner {
+      position: relative;
+      display: grid;
+      height: 146px;
+      place-items: center;
+      background:
+        radial-gradient(circle at 80% 20%, rgba(44,122,102,.11), transparent 35%),
+        var(--card-2);
+      color: var(--jade);
+      font-size: 56px;
+    }
+
+    .banner-action {
+      position: absolute;
+      right: 12px;
+      bottom: 12px;
+      display: grid;
+      width: 38px;
+      height: 38px;
+      place-items: center;
+      border-radius: 50%;
+      background: var(--jade);
+      color: #f4fbf8;
+      font-size: 17px;
+      box-shadow: 0 7px 18px rgba(44,122,102,.25);
+    }
+
+    .banner-footer {
+      display: flex;
+      gap: 8px;
+      padding: 11px 13px;
+    }
+
+    /* D single entry */
+    .single-entry {
+      display: flex;
+      align-items: center;
+      gap: 13px;
+      padding: 13px;
+    }
+
+    .single-entry .preview { width: 72px; height: 72px; font-size: 31px; }
+
+    .entry-copy strong {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .entry-copy span {
+      display: block;
+      margin-top: 4px;
+      color: var(--ink-4);
+      font-size: 10px;
+    }
+
+    .chevron {
+      margin-left: auto;
+      color: var(--ink-4);
+      font-size: 18px;
+    }
+  </style>
+</head>
+<body>
+  <main class="grid">
+    <section>
+      <header class="option-head">
+        <span class="option-name">A · 当前</span>
+        <span class="option-note">预览 + 三个操作按钮</span>
+      </header>
+      <div class="canvas">
+        <div class="page-title">新增物品</div>
+        <div class="card visual-a">
+          <div class="preview">▣</div>
+          <div class="btn-row">
+            <span class="btn primary">＋ 上传图片</span>
+            <span class="btn">⌘ 选择图标</span>
+          </div>
+        </div>
+        <div class="form-line">物品名称</div>
+        <div class="form-line">分类</div>
+      </div>
+    </section>
+
+    <section>
+      <header class="option-head">
+        <span class="option-name">B · 图片 / 图标切换</span>
+        <span class="option-note">模式最清楚</span>
+      </header>
+      <div class="canvas">
+        <div class="page-title">新增物品</div>
+        <div class="card segmented-card">
+          <div class="segmented">
+            <span class="active">图片封面</span>
+            <span>内置图标</span>
+          </div>
+          <div class="image-slot">点击上传物品图片</div>
+          <div class="icon-grid">
+            <span class="icon-cell active">▣</span><span class="icon-cell">◉</span><span class="icon-cell">◌</span><span class="icon-cell">△</span><span class="icon-cell">◇</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <header class="option-head">
+        <span class="option-name">C · 全宽封面</span>
+        <span class="option-note">视觉最强，占空间较多</span>
+      </header>
+      <div class="canvas">
+        <div class="page-title">新增物品</div>
+        <div class="card banner-card">
+          <div class="banner">
+            ▣
+            <span class="banner-action">⌘</span>
+          </div>
+          <div class="banner-footer">
+            <span class="btn primary">上传图片</span>
+            <span class="btn">选择图标</span>
+          </div>
+        </div>
+        <div class="form-line">物品名称</div>
+      </div>
+    </section>
+
+    <section>
+      <header class="option-head">
+        <span class="option-name">D · 单一入口</span>
+        <span class="option-note">最简洁，点开后再选</span>
+      </header>
+      <div class="canvas">
+        <div class="page-title">新增物品</div>
+        <div class="card single-entry">
+          <div class="preview">▣</div>
+          <div class="entry-copy">
+            <strong>物品封面</strong>
+            <span>上传图片或选择内置图标</span>
+          </div>
+          <span class="chevron">›</span>
+        </div>
+        <div class="form-line">物品名称</div>
+        <div class="form-line">分类</div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,606 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=390, initial-scale=1">
+  <title>拾花借记 · 顶部方案二轮</title>
+  <style>
+    @font-face {
+      font-family: "MaterialIcons";
+      src: url("file:///Users/a1/Developer/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf") format("opentype");
+      font-style: normal;
+      font-weight: 400;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    html,
+    body {
+      width: 390px;
+      height: 844px;
+      margin: 0;
+      overflow: hidden;
+      background: #faf8ef;
+      color: #1e2320;
+      font-family: "PingFang SC", "Hiragino Sans GB", sans-serif;
+    }
+
+    .screen {
+      position: absolute;
+      inset: 0;
+      width: 390px;
+      height: 844px;
+      display: none;
+      overflow: hidden;
+    }
+
+    .screen.active {
+      display: block;
+    }
+
+    .base {
+      position: absolute;
+      inset: 0;
+      width: 390px;
+      height: 844px;
+      object-fit: cover;
+      object-position: top center;
+    }
+
+    .erase {
+      position: absolute;
+      z-index: 3;
+      left: 0;
+      right: 0;
+      top: 46px;
+      height: 198px;
+      background:
+        radial-gradient(circle at 12% 40%, rgba(188, 168, 117, .045), transparent 24%),
+        #faf8ef;
+    }
+
+    .mi {
+      display: inline-block;
+      font-family: "MaterialIcons";
+      font-size: 18px;
+      font-style: normal;
+      font-weight: normal;
+      line-height: 1;
+      white-space: nowrap;
+      direction: ltr;
+    }
+
+    .serif {
+      font-family: "Songti SC", "STSongti-SC-Regular", serif;
+    }
+
+    /* A. Ledger index tabs */
+    .index-stack {
+      position: absolute;
+      z-index: 5;
+      top: 64px;
+      left: 18px;
+      width: 354px;
+      height: 153px;
+    }
+
+    .tab-row {
+      position: relative;
+      z-index: 3;
+      display: flex;
+      align-items: flex-end;
+      gap: 4px;
+      padding-left: 13px;
+    }
+
+    .tab {
+      height: 32px;
+      padding: 0 11px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid rgba(104, 107, 92, .16);
+      border-bottom: 0;
+      border-radius: 10px 10px 0 0;
+      font-family: "Songti SC", serif;
+      font-size: 9px;
+      font-weight: 600;
+    }
+
+    .tab b {
+      font-family: "SF Mono", Menlo, monospace;
+      font-size: 8.5px;
+      font-weight: 600;
+    }
+
+    .tab.receive {
+      color: #2c745f;
+      background: #dfece5;
+      transform: translateY(3px);
+    }
+
+    .tab.return {
+      color: #9d7227;
+      background: #f2e7ca;
+      transform: translateY(4px);
+    }
+
+    .tab.outside {
+      color: #4d6579;
+      background: #e1e9ef;
+      transform: translateY(5px);
+    }
+
+    .index-sheet {
+      position: relative;
+      height: 123px;
+      padding: 12px 15px 11px;
+      border: 1px solid #ddd6c5;
+      border-radius: 18px;
+      background:
+        linear-gradient(135deg, rgba(255, 255, 255, .56), transparent 50%),
+        #fffdf6;
+      box-shadow: 0 12px 28px rgba(43, 51, 45, .07);
+    }
+
+    .index-meta {
+      display: flex;
+      align-items: center;
+      color: #747d77;
+      font-size: 8.5px;
+      font-weight: 600;
+      letter-spacing: .13em;
+    }
+
+    .index-meta::before {
+      content: "";
+      width: 2px;
+      height: 12px;
+      margin-right: 8px;
+      border-radius: 2px;
+      background: #2c7a66;
+    }
+
+    .index-meta span {
+      margin-left: auto;
+      color: #9a5d3d;
+      font-family: "Songti SC", serif;
+      font-weight: 600;
+      letter-spacing: .04em;
+    }
+
+    .index-main {
+      display: flex;
+      align-items: flex-end;
+      margin-top: 4px;
+    }
+
+    .index-main .currency {
+      margin-right: 5px;
+      padding-bottom: 3px;
+      color: #737d76;
+      font-family: "SF Mono", Menlo, monospace;
+      font-size: 13px;
+    }
+
+    .index-main strong {
+      font-family: "SF Mono", Menlo, monospace;
+      font-size: 31px;
+      line-height: 1;
+      font-weight: 500;
+      letter-spacing: -.035em;
+    }
+
+    .index-main em {
+      margin-left: auto;
+      padding-bottom: 3px;
+      color: #8a928b;
+      font-size: 8.5px;
+      font-style: normal;
+    }
+
+    .index-foot {
+      position: absolute;
+      left: 15px;
+      right: 15px;
+      bottom: 10px;
+      padding-top: 7px;
+      display: flex;
+      align-items: center;
+      border-top: 1px solid #ebe5d8;
+      color: #909890;
+      font-size: 8.5px;
+    }
+
+    .index-foot span {
+      margin-left: auto;
+      color: #2c7a66;
+      font-weight: 600;
+    }
+
+    /* B. People-first header */
+    .people-header {
+      position: absolute;
+      z-index: 5;
+      top: 62px;
+      left: 18px;
+      width: 354px;
+      height: 158px;
+    }
+
+    .people-kicker {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #758078;
+      font-size: 8.5px;
+      font-weight: 600;
+      letter-spacing: .14em;
+    }
+
+    .people-kicker::before {
+      content: "";
+      width: 18px;
+      height: 1px;
+      background: #2c7a66;
+    }
+
+    .people-kicker span {
+      margin-left: auto;
+      color: #9a9f99;
+      font-family: "SF Mono", Menlo, monospace;
+      font-weight: 400;
+      letter-spacing: .06em;
+    }
+
+    .people-header h2 {
+      margin: 8px 0 0;
+      font-size: 24px;
+      line-height: 1.35;
+      font-weight: 700;
+      letter-spacing: .02em;
+    }
+
+    .people-body {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin-top: 11px;
+      padding-left: 2px;
+    }
+
+    .people-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      flex: 1;
+    }
+
+    .person {
+      position: relative;
+      width: 44px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .face {
+      width: 42px;
+      height: 42px;
+      display: grid;
+      place-items: center;
+      border-radius: 14px;
+      font-family: "Songti SC", serif;
+      font-size: 15px;
+      font-weight: 700;
+      box-shadow: 0 7px 15px rgba(44, 50, 44, .08);
+    }
+
+    .person em {
+      margin-top: 5px;
+      padding: 1px 4px;
+      border-radius: 4px;
+      font-size: 7.5px;
+      font-style: normal;
+      white-space: nowrap;
+    }
+
+    .person.one .face {
+      color: #a14f3b;
+      background: #f1ddd5;
+    }
+
+    .person.one em {
+      color: #af4b35;
+      background: #fae7e2;
+    }
+
+    .person.two .face {
+      color: #a2772d;
+      background: #f2e5c5;
+    }
+
+    .person.two em {
+      color: #a2772d;
+      background: #f8efd8;
+    }
+
+    .person.three .face {
+      color: #49657b;
+      background: #dfe8ef;
+    }
+
+    .person.three em {
+      color: #49657b;
+      background: #e6edf5;
+    }
+
+    .person.four .face {
+      color: #39705b;
+      background: #dcebe3;
+    }
+
+    .person.four em {
+      color: #39705b;
+      background: #e2efe9;
+    }
+
+    .people-summary {
+      width: 92px;
+      min-height: 59px;
+      padding: 2px 0 0 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      border-left: 1px solid #e4dece;
+      color: #818a83;
+      font-size: 8.5px;
+    }
+
+    .people-summary strong {
+      margin-left: 0;
+      color: #3e4842;
+      font-family: "SF Mono", Menlo, monospace;
+      font-size: 11px;
+      line-height: 1.4;
+    }
+
+    .people-summary i {
+      display: none;
+    }
+
+    .people-summary span {
+      color: #2c7a66;
+      font-weight: 600;
+    }
+
+    .people-summary .open {
+      margin-top: 5px;
+      color: #2c7a66;
+      font-size: 7.5px;
+    }
+
+    /* C. Two-way flow */
+    .flow-header {
+      position: absolute;
+      z-index: 5;
+      top: 64px;
+      left: 18px;
+      width: 354px;
+      height: 156px;
+    }
+
+    .flow-title {
+      color: #737d76;
+      font-size: 8.5px;
+      font-weight: 600;
+      letter-spacing: .14em;
+    }
+
+    .flow-title span {
+      float: right;
+      color: #939b94;
+      font-weight: 400;
+      letter-spacing: .03em;
+    }
+
+    .flow-board {
+      display: flex;
+      align-items: center;
+      height: 112px;
+      margin-top: 8px;
+      padding: 11px 10px;
+      border-top: 1px solid #ded7c7;
+      border-bottom: 1px solid #ded7c7;
+      background: rgba(255, 253, 246, .34);
+    }
+
+    .flow-side {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .flow-side.return {
+      text-align: right;
+    }
+
+    .flow-label {
+      color: #7c867f;
+      font-size: 8.5px;
+    }
+
+    .flow-side strong {
+      display: block;
+      margin-top: 5px;
+      font-family: "SF Mono", Menlo, monospace;
+      font-size: 20px;
+      font-weight: 500;
+      letter-spacing: -.025em;
+    }
+
+    .flow-side.receive strong {
+      color: #2c745f;
+    }
+
+    .flow-side.return strong {
+      color: #a3782b;
+    }
+
+    .flow-side small {
+      display: block;
+      margin-top: 5px;
+      color: #9ba19b;
+      font-size: 7.5px;
+    }
+
+    .flow-center {
+      width: 86px;
+      flex: 0 0 86px;
+      text-align: center;
+      position: relative;
+    }
+
+    .flow-center::before,
+    .flow-center::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      width: 22px;
+      height: 1px;
+      background: #ccc4b2;
+    }
+
+    .flow-center::before {
+      left: 0;
+    }
+
+    .flow-center::after {
+      right: 0;
+    }
+
+    .net-seal {
+      width: 54px;
+      height: 54px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      background: #26372f;
+      color: #f1eee2;
+      box-shadow: 0 9px 19px rgba(33, 47, 39, .16);
+    }
+
+    .net-seal strong {
+      font-family: "SF Mono", Menlo, monospace;
+      font-size: 11px;
+      font-weight: 500;
+    }
+
+    .net-seal span {
+      margin-top: 2px;
+      color: rgba(241, 238, 226, .55);
+      font-size: 6.5px;
+    }
+
+    .flow-foot {
+      display: flex;
+      align-items: center;
+      margin-top: 8px;
+      color: #858e87;
+      font-size: 8.5px;
+    }
+
+    .flow-foot b {
+      color: #46514b;
+      font-weight: 600;
+    }
+
+    .flow-foot span {
+      margin-left: auto;
+      color: #2c7a66;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <main class="screen" data-option="1">
+    <img class="base" src="file:///Users/a1/Desktop/WangYuJing/Project/shjj/build/nav-balanced.png" alt="">
+    <div class="erase"></div>
+    <section class="index-stack">
+      <div class="tab-row">
+        <span class="tab receive">待收回 <b>¥2,000</b></span>
+        <span class="tab return">待归还 <b>¥500</b></span>
+        <span class="tab outside">在外 <b>3件</b></span>
+      </div>
+      <div class="index-sheet">
+        <div class="index-meta">净往来 · NET BALANCE <span>4 笔未结</span></div>
+        <div class="index-main">
+          <span class="currency">¥</span>
+          <strong>1,500</strong>
+          <em>对方净欠我</em>
+        </div>
+        <div class="index-foot">账目有往来，心意有回响 <span>查看总账 ↗</span></div>
+      </div>
+    </section>
+  </main>
+
+  <main class="screen" data-option="2">
+    <img class="base" src="file:///Users/a1/Desktop/WangYuJing/Project/shjj/build/nav-balanced.png" alt="">
+    <div class="erase"></div>
+    <section class="people-header">
+      <div class="people-kicker">今日关系 · BETWEEN US <span>12 / 05</span></div>
+      <h2 class="serif">有些名字，<br>今天值得轻轻想起。</h2>
+      <div class="people-body">
+        <div class="people-row">
+          <div class="person one"><div class="face">满</div><em>逾期 2 天</em></div>
+          <div class="person two"><div class="face">周</div><em>今天到期</em></div>
+          <div class="person three"><div class="face">晚</div><em>待归还</em></div>
+          <div class="person four"><div class="face">屿</div><em>在外 9 天</em></div>
+        </div>
+        <div class="people-summary">
+          <span>净往来</span>
+          <strong>¥1,500</strong>
+          <span class="open">展开总账 ›</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <main class="screen" data-option="3">
+    <img class="base" src="file:///Users/a1/Desktop/WangYuJing/Project/shjj/build/nav-balanced.png" alt="">
+    <div class="erase"></div>
+    <section class="flow-header">
+      <div class="flow-title">往来流向 · MONEY IN MOTION <span>共 4 笔未结</span></div>
+      <div class="flow-board">
+        <div class="flow-side receive">
+          <div class="flow-label">等我收回</div>
+          <strong>¥2,000</strong>
+          <small>小满、老周 · 3 笔</small>
+        </div>
+        <div class="flow-center">
+          <div class="net-seal"><strong>¥1,500</strong><span>净往来</span></div>
+        </div>
+        <div class="flow-side return">
+          <div class="flow-label">等我归还</div>
+          <strong>¥500</strong>
+          <small>苏晚 · 1 笔</small>
+        </div>
+      </div>
+      <div class="flow-foot"><b>另有 3 件物品在外</b><span>看全部往来 ›</span></div>
+    </section>
+  </main>
+
+  <script>
+    const selected = new URLSearchParams(location.search).get("option") || "1";
+    document.querySelectorAll(".screen").forEach((node) => {
+      node.classList.toggle("active", node.dataset.option === selected);
+    });
+  </script>
+</body>
+</html>

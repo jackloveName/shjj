@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>拾花借记 · 本月小结样式</title>
+  <style>
+    :root {
+      --paper: #faf8ef;
+      --card: #fffdf6;
+      --card-2: #f5f1e6;
+      --ink: #1e2320;
+      --ink-2: #454e48;
+      --ink-3: #78817b;
+      --ink-4: #a3aaa4;
+      --line: #e3ddcc;
+      --line-2: #eeeae0;
+      --jade: #2c7a66;
+      --jade-soft: #e2efe9;
+      --cinnabar: #bb442f;
+      --cinnabar-soft: #fae7e2;
+      --gamboge: #a6771b;
+      --gamboge-soft: #f8efd8;
+      --indigo: #3b5978;
+      --indigo-soft: #e6edf5;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 36px;
+      background:
+        radial-gradient(circle at 8% 8%, rgba(44, 122, 102, .08), transparent 28%),
+        linear-gradient(145deg, #e8e3d5, #f4f0e5);
+      color: var(--ink);
+      font-family: "PingFang SC", "Noto Sans CJK SC", sans-serif;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, 390px);
+      gap: 28px;
+      justify-content: center;
+    }
+
+    .option-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin: 0 2px 10px;
+    }
+
+    .option-name {
+      font-family: "Songti SC", "STSongti-SC-Regular", serif;
+      font-size: 19px;
+      font-weight: 600;
+      letter-spacing: .05em;
+    }
+
+    .option-note {
+      color: var(--ink-3);
+      font-size: 10.5px;
+    }
+
+    .canvas {
+      height: 250px;
+      padding: 4px 18px;
+      border: 1px solid rgba(227, 221, 204, .8);
+      border-radius: 28px;
+      background: var(--paper);
+      box-shadow: 0 18px 42px rgba(68, 60, 42, .08);
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      height: 42px;
+      color: var(--ink-2);
+      font-family: "Songti SC", "STSongti-SC-Regular", serif;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: .1em;
+    }
+
+    .section-head::before {
+      content: "";
+      width: 2.5px;
+      height: 14px;
+      margin-right: 9px;
+      border-radius: 2px;
+      background: var(--jade);
+    }
+
+    .section-date {
+      margin-left: auto;
+      color: var(--ink-4);
+      font-family: "PingFang SC", sans-serif;
+      font-size: 9px;
+      font-weight: 400;
+    }
+
+    .card {
+      min-height: 112px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+    }
+
+    .metric-label {
+      color: var(--ink-4);
+      font-size: 9px;
+      letter-spacing: .04em;
+    }
+
+    .metric-value {
+      margin-top: 5px;
+      color: var(--ink-2);
+      font-family: "SF Mono", Menlo, monospace;
+      font-size: 15px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    /* A. 当前 */
+    .current {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      align-items: center;
+      padding: 16px 15px;
+      background: linear-gradient(135deg, #fffdf6, #e4efe8);
+    }
+
+    .current .metric:last-child .metric-value { color: var(--jade); }
+
+    /* B. 横线账页 */
+    .ledger {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      align-items: center;
+      padding: 15px 10px;
+      background: var(--card);
+    }
+
+    .ledger .metric {
+      padding: 0 10px;
+      border-left: 1px solid var(--line-2);
+    }
+
+    .ledger .metric:first-child { border-left: 0; }
+    .ledger .metric-value { font-size: 16px; }
+    .ledger .metric-value span { color: var(--ink-4); font-size: 9px; font-weight: 400; }
+
+    /* C. 主次分明 */
+    .primary {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      padding: 15px 16px;
+      background:
+        radial-gradient(circle at 8% 110%, rgba(44, 122, 102, .11), transparent 36%),
+        var(--card);
+    }
+
+    .primary-total {
+      min-width: 112px;
+      padding-right: 17px;
+      border-right: 1px solid var(--line-2);
+    }
+
+    .primary-total .eyebrow {
+      color: var(--jade);
+      font-family: "Songti SC", "STSongti-SC-Regular", serif;
+      font-size: 10px;
+      letter-spacing: .1em;
+    }
+
+    .primary-total strong {
+      display: block;
+      margin-top: 5px;
+      color: var(--ink);
+      font-family: "Songti SC", "STSongti-SC-Regular", serif;
+      font-size: 31px;
+      font-weight: 500;
+      line-height: 1;
+    }
+
+    .primary-total strong span {
+      color: var(--ink-3);
+      font-family: "PingFang SC", sans-serif;
+      font-size: 10px;
+      font-weight: 400;
+    }
+
+    .primary-grid {
+      display: grid;
+      flex: 1;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 13px 16px;
+    }
+
+    .primary-grid .metric-value { margin-top: 2px; font-size: 13px; }
+
+    /* D. 印章标签 */
+    .stamps {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 9px;
+      padding: 13px;
+      background: var(--card);
+    }
+
+    .stamp {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 38px;
+      padding: 0 11px;
+      border: 1px solid var(--line-2);
+      border-radius: 10px;
+      background: var(--paper);
+    }
+
+    .stamp > span:first-child {
+      color: var(--ink-3);
+      font-size: 9.5px;
+    }
+
+    .stamp > span:last-child {
+      color: var(--ink-2);
+      font-family: "SF Mono", Menlo, monospace;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .stamp.lent { background: var(--jade-soft); border-color: rgba(44,122,102,.14); }
+    .stamp.borrowed { background: var(--indigo-soft); border-color: rgba(59,89,120,.12); }
+    .stamp.human { background: var(--gamboge-soft); border-color: rgba(166,119,27,.14); }
+    .stamp.settled { background: var(--card-2); }
+    .stamp.lent > span:last-child { color: var(--jade); }
+    .stamp.borrowed > span:last-child { color: var(--indigo); }
+    .stamp.human > span:last-child { color: var(--gamboge); }
+  </style>
+</head>
+<body>
+  <main class="grid">
+    <section>
+      <header class="option-head">
+        <span class="option-name">A · 当前</span>
+        <span class="option-note">均衡清晰，信息完整</span>
+      </header>
+      <div class="canvas">
+        <div class="section-head">本月小结<span class="section-date">12 月</span></div>
+        <div class="card current">
+          <div class="metric"><div class="metric-label">借出</div><div class="metric-value">3 笔</div></div>
+          <div class="metric"><div class="metric-label">借入</div><div class="metric-value">2 笔</div></div>
+          <div class="metric"><div class="metric-label">人情</div><div class="metric-value">1 笔</div></div>
+          <div class="metric"><div class="metric-label">已结清</div><div class="metric-value">4 笔</div></div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <header class="option-head">
+        <span class="option-name">B · 横线账页</span>
+        <span class="option-note">最轻，像一页月账</span>
+      </header>
+      <div class="canvas">
+        <div class="section-head">本月小结<span class="section-date">12 月</span></div>
+        <div class="card ledger">
+          <div class="metric"><div class="metric-label">借出</div><div class="metric-value">3<span> 笔</span></div></div>
+          <div class="metric"><div class="metric-label">借入</div><div class="metric-value">2<span> 笔</span></div></div>
+          <div class="metric"><div class="metric-label">人情</div><div class="metric-value">1<span> 笔</span></div></div>
+          <div class="metric"><div class="metric-label">已结清</div><div class="metric-value">4<span> 笔</span></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <header class="option-head">
+        <span class="option-name">C · 主次分明</span>
+        <span class="option-note">先看总量，再看构成</span>
+      </header>
+      <div class="canvas">
+        <div class="section-head">本月小结<span class="section-date">12 月</span></div>
+        <div class="card primary">
+          <div class="primary-total">
+            <div class="eyebrow">月度共记</div>
+            <strong>10<span> 笔</span></strong>
+          </div>
+          <div class="primary-grid">
+            <div class="metric"><div class="metric-label">借出</div><div class="metric-value">3 笔</div></div>
+            <div class="metric"><div class="metric-label">借入</div><div class="metric-value">2 笔</div></div>
+            <div class="metric"><div class="metric-label">人情</div><div class="metric-value">1 笔</div></div>
+            <div class="metric"><div class="metric-label">已结清</div><div class="metric-value">4 笔</div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <header class="option-head">
+        <span class="option-name">D · 印章标签</span>
+        <span class="option-note">分类感强，色彩更多</span>
+      </header>
+      <div class="canvas">
+        <div class="section-head">本月小结<span class="section-date">12 月</span></div>
+        <div class="card stamps">
+          <div class="stamp lent"><span>借出</span><span>3 笔</span></div>
+          <div class="stamp borrowed"><span>借入</span><span>2 笔</span></div>
+          <div class="stamp human"><span>人情</span><span>1 笔</span></div>
+          <div class="stamp settled"><span>已结清</span><span>4 笔</span></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

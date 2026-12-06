@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; width: 390px; height: 844px; overflow: hidden; }
+    body {
+      font-family: "PingFang SC", "Hiragino Sans GB", sans-serif;
+      background: #faf8ef;
+      color: #1e2320;
+    }
+    .stage { position: relative; width: 390px; height: 844px; }
+    .base {
+      position: absolute;
+      inset: 0;
+      width: 390px;
+      height: 844px;
+      object-fit: cover;
+      object-position: top center;
+    }
+    .cover {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 94px;
+      background: #faf8ef;
+    }
+    .tab, .icon, .plus { font-family: "PingFang SC", sans-serif; }
+    .icon {
+      width: 24px;
+      height: 24px;
+      display: grid;
+      place-items: center;
+      color: #8e968f;
+    }
+    .icon svg { width: 22px; height: 22px; }
+    .tab {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      color: #90968f;
+      font-size: 10.5px;
+      position: relative;
+    }
+    .tab.active { color: #2c7a66; font-weight: 600; }
+    .tab.active::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      width: 20px;
+      height: 2px;
+      border-radius: 2px;
+      background: #2c7a66;
+    }
+    .plus {
+      border: 0;
+      background: linear-gradient(145deg, #347f6b, #246352);
+      color: #f5fbf8;
+      box-shadow: 0 12px 22px rgba(31,99,83,.3);
+    }
+
+    /* A. Conventional floating action */
+    .style-a .nav {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 82px;
+      display: flex;
+      align-items: flex-start;
+      padding-top: 10px;
+      background: rgba(250,248,239,.98);
+      border-top: 1px solid #e3ddcc;
+    }
+    .style-a .fab {
+      position: absolute;
+      right: 22px;
+      bottom: 84px;
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      font-size: 28px;
+      line-height: 1;
+      display: grid;
+      place-items: center;
+    }
+
+    /* B. Floating capsule dock */
+    .style-b .nav {
+      position: absolute;
+      left: 14px;
+      right: 14px;
+      bottom: 12px;
+      height: 66px;
+      display: flex;
+      border-radius: 28px;
+      background: rgba(255,253,246,.98);
+      border: 1px solid #e3ddcc;
+      box-shadow: 0 12px 30px rgba(29,39,33,.13);
+    }
+    .style-b .fab {
+      position: absolute;
+      right: 22px;
+      bottom: 84px;
+      height: 44px;
+      min-width: 96px;
+      padding: 0 15px;
+      border-radius: 24px;
+      font-size: 12px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    /* C. Full-width compact action above tabs */
+    .style-c .nav {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 82px;
+      display: flex;
+      align-items: flex-start;
+      padding-top: 10px;
+      background: rgba(250,248,239,.98);
+      border-top: 1px solid #e3ddcc;
+    }
+    .style-c .fab {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: 91px;
+      height: 38px;
+      padding: 0 18px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .style { position: absolute; inset: 0; display: none; }
+    .style.active { display: block; }
+    .plus-mark { font-size: 25px; font-weight: 300; line-height: 1; }
+    .home-icon::before { content: "◫"; font-size: 23px; }
+    .items-icon::before { content: "▣"; font-size: 22px; }
+    .me-icon::before { content: "○"; font-size: 22px; }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <img class="base" src="../build/nav-balanced.png" alt="">
+    <div class="cover"></div>
+
+    <section class="style style-a">
+      <div class="nav">
+        <div class="tab active"><span class="icon home-icon"></span><span>首页</span></div>
+        <div class="tab"><span class="icon items-icon"></span><span>物品库</span></div>
+        <div class="tab"><span class="icon me-icon"></span><span>我的</span></div>
+      </div>
+      <button class="plus fab">＋</button>
+    </section>
+
+    <section class="style style-b">
+      <div class="nav">
+        <div class="tab active"><span class="icon home-icon"></span><span>首页</span></div>
+        <div class="tab"><span class="icon items-icon"></span><span>物品库</span></div>
+        <div class="tab"><span class="icon me-icon"></span><span>我的</span></div>
+      </div>
+      <button class="plus fab"><span>＋</span> 记一笔</button>
+    </section>
+
+    <section class="style style-c">
+      <div class="nav">
+        <div class="tab active"><span class="icon home-icon"></span><span>首页</span></div>
+        <div class="tab"><span class="icon items-icon"></span><span>物品库</span></div>
+        <div class="tab"><span class="icon me-icon"></span><span>我的</span></div>
+      </div>
+      <button class="plus fab"><span>＋</span> 记一笔</button>
+    </section>
+  </div>
+  <script>
+    const style = new URLSearchParams(location.search).get("style") || "a";
+    document.querySelector(".style-" + style).classList.add("active");
+  </script>
+</body>
+</html>

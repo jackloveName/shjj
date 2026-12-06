@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>拾花借记 · 今日拾花空状态</title>
+  <style>
+    :root {
+      --paper: #f1eee3;
+      --paper-2: #faf8ef;
+      --card: #fffdf6;
+      --ink: #1e2320;
+      --ink-2: #454e48;
+      --ink-3: #78817b;
+      --ink-4: #a3aaa4;
+      --line: #e3ddcc;
+      --line-2: #eeeae0;
+      --jade: #2c7a66;
+      --jade-2: #1f6353;
+      --jade-soft: #e2efe9;
+      --cinnabar: #bb442f;
+      --gamboge: #a6771b;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-width: 920px;
+      background:
+        radial-gradient(circle at 10% 10%, rgba(44, 122, 102, .08), transparent 28%),
+        linear-gradient(145deg, #e8e3d5, #f4f0e5);
+      color: var(--ink);
+      font-family: "PingFang SC", "Noto Sans CJK SC", sans-serif;
+      padding: 38px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, 390px);
+      gap: 30px 28px;
+      justify-content: center;
+    }
+
+    .option-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin: 0 2px 10px;
+    }
+
+    .option-name {
+      font-family: "Songti SC", "STSongti-SC-Regular", serif;
+      font-size: 19px;
+      font-weight: 600;
+      letter-spacing: .06em;
+    }
+
+    .option-note {
+      color: var(--ink-3);
+      font-size: 11px;
+      letter-spacing: .04em;
+    }
+
+    .canvas {
+      position: relative;
+      width: 390px;
+      height: 438px;
+      padding: 22px 18px;
+      overflow: hidden;
+      border: 1px solid rgba(227, 221, 204, .8);
+      border-radius: 30px;
+      background:
+        linear-gradient(rgba(255, 253, 246, .62), rgba(250, 248, 239, .94)),
+        var(--paper-2);
+      box-shadow: 0 20px 48px rgba(68, 60, 42, .1);
+    }
+
+    .canvas::after {
+      content: "";
+      position: absolute;
+      right: -34px;
+      bottom: -34px;
+      width: 130px;
+      height: 130px;
+      border: 1px solid rgba(44, 122, 102, .08);
+      border-radius: 50%;
+    }
+
+    .card {
+      position: relative;
+      z-index: 1;
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      background: var(--card);
+      box-shadow: 0 12px 28px rgba(59, 51, 35, .07);
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .eyebrow {
+      color: var(--jade);
+      font-family: "Songti SC", "STSongti-SC-Regular", serif;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: .18em;
+    }
+
+    .meta {
+      color: var(--ink-4);
+      font-size: 10px;
+      letter-spacing: .08em;
+    }
+
+    .flower {
+      width: 28px;
+      height: 28px;
+      color: rgba(44, 122, 102, .16);
+    }
+
+    /* A. 当前样式 */
+    .current-card {
+      padding: 18px 16px 16px;
+    }
+
+    .current-title {
+      margin-top: 11px;
+      font-family: "Songti SC", "STSongti-SC-Regular", serif;
+      font-size: 22px;
+      font-weight: 500;
+      letter-spacing: .03em;
+    }
+
+    .current-sub {
+      margin-top: 5px;
+      color: var(--ink-3);
+      font-size: 12px;
+    }
+
+    .current-empty {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      margin-top: 20px;
+      padding: 24px 16px;
+      border-radius: 14px;
+      background: #f8f6ed;
+      color: var(--ink-3);
+      font-size: 12px;
+    }
+
+    .check {
+      width: 18px;
+      height: 18px;
+      color: var(--jade);
+    }
+
+    /* B. 安静留白 */
+    .minimal-card {
+      padding: 20px 18px 17px;
+    }
+
+    .minimal-main {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      margin-top: 23px;
+    }
+
+    .minimal-title {
+      font-family: "Songti SC", "STSongti-SC-Regular", serif;
+      font-size: 27px;
+      font-weight: 500;
+      letter-spacing: .05em;
+    }
+
+    .minimal-copy {
+      margin-top: 8px;
+      color: var(--ink-3);
+      font-size: 11px;
+      line-height: 1.8;
+    }
+
+    .seal {
+      display: grid;
+      flex: 0 0 auto;
+      width: 49px;
+      height: 49px;
+      place-items: center;
+      border: 1px solid rgba(44, 122, 102, .25);
+      border-radius: 15px;
+      color: var(--jade);
+      background: rgba(226, 239, 233, .55);
+      font-family: "Songti SC", "STSongti-SC-Regular", serif;
+      font-size: 20px;
+    }
+
+    .minimal-rule {
+      height: 1px;
+      margin-top: 22px;
+      background: var(--line-2);
+    }
+
+    .text-link {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 13px;
+      color: var(--jade);
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .arrow {
+      font-size: 16px;
+      font-weight: 400;
+    }
+
+    /* C. 一眼行动 */
+    .action-card {
+      padding: 19px 17px 17px;
+    }
+
+    .action-main {
+      display: flex;
+      gap: 13px;
+      align-items: flex-start;
+      margin-top: 21px;
+    }
+
+    .action-icon {
+      display: grid;
+      flex: 0 0 auto;
+      width: 42px;
+      height: 42px;
+      place-items: center;
+      border-radius: 13px;
+      color: var(--jade);
+      background: var(--jade-soft);
+    }
+
+    .action-title {
+      font-family: "Songti SC", "STSongti-SC-Regular", serif;
+      font-size: 21px;
+      font-weight: 500;
+      letter-spacing: .04em;
+    }
+
+    .action-copy {
+      margin-top: 6px;
+      color: var(--ink-3);
+      font-size: 11px;
+      line-height: 1.75;
+    }
+
+    .action-button {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      margin-top: 19px;
+      padding: 11px 17px;
+      border-radius: 12px;
+      color: #faf8ef;
+      background: linear-gradient(135deg, var(--jade), var(--jade-2));
+      box-shadow: 0 8px 18px rgba(44, 122, 102, .18);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: .04em;
+    }
+
+    .action-foot {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 17px;
+      color: var(--ink-4);
+      font-size: 9.5px;
+    }
+
+    .action-foot::before,
+    .action-foot::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: var(--line-2);
+    }
+
+    /* D. 诗意插画 */
+    .poetic-card {
+      min-height: 280px;
+      padding: 19px 18px 17px;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 90% 58%, rgba(44, 122, 102, .1), transparent 31%),
+        var(--card);
+    }
+
+    .poetic-art {
+      position: absolute;
+      right: -11px;
+      bottom: 11px;
+      width: 138px;
+      height: 138px;
+      color: rgba(44, 122, 102, .12);
+      transform: rotate(-7deg);
+    }
+
+    .poetic-title {
+      position: relative;
+      z-index: 1;
+      margin-top: 30px;
+      font-family: "Songti SC", "STSongti-SC-Regular", serif;
+      font-size: 29px;
+      font-weight: 500;
+      letter-spacing: .06em;
+    }
+
+    .poetic-copy {
+      position: relative;
+      z-index: 1;
+      width: 216px;
+      margin-top: 10px;
+      color: var(--ink-3);
+      font-size: 11px;
+      line-height: 1.85;
+    }
+
+    .poetic-chips {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      gap: 7px;
+      margin-top: 22px;
+    }
+
+    .chip {
+      padding: 7px 10px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: rgba(250, 248, 239, .72);
+      color: var(--ink-2);
+      font-size: 9.5px;
+      letter-spacing: .03em;
+    }
+
+    .caption {
+      position: absolute;
+      left: 22px;
+      bottom: 24px;
+      color: rgba(120, 129, 123, .75);
+      font-family: "Songti SC", "STSongti-SC-Regular", serif;
+      font-size: 13px;
+      letter-spacing: .18em;
+    }
+  </style>
+</head>
+<body>
+  <main class="grid">
+    <section>
+      <header class="option-head">
+        <span class="option-name">A · 当前</span>
+        <span class="option-note">信息完整，但占空间</span>
+      </header>
+      <div class="canvas">
+        <article class="card current-card">
+          <div class="card-head">
+            <span class="eyebrow">今日拾花</span>
+            <svg class="flower" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.3">
+              <path d="M16 18c-5.2 0-8.6-3.4-8.6-7.2 3.7-.9 7.1.7 8.6 3.5 1.5-2.8 4.9-4.4 8.6-3.5 0 3.8-3.4 7.2-8.6 7.2Z"/>
+              <path d="M16 18v10M16 23c-2.5 0-4.5-1.2-5.6-3.1M16 25c2.5 0 4.5-1.2 5.6-3.1"/>
+            </svg>
+          </div>
+          <div class="current-title">今天，账本很安静</div>
+          <div class="current-sub">没有需要开口的归期。</div>
+          <div class="current-empty">
+            <svg class="check" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6">
+              <circle cx="10" cy="10" r="7.4"/>
+              <path d="m6.7 10 2.1 2.1 4.6-4.6"/>
+            </svg>
+            没有到期或逾期的往来
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section>
+      <header class="option-head">
+        <span class="option-name">B · 安静留白</span>
+        <span class="option-note">最轻，像一页空白日历</span>
+      </header>
+      <div class="canvas">
+        <article class="card minimal-card">
+          <div class="card-head">
+            <span class="eyebrow">今日拾花</span>
+            <span class="meta">12.06</span>
+          </div>
+          <div class="minimal-main">
+            <div>
+              <div class="minimal-title">今日无事</div>
+              <div class="minimal-copy">没有到期或逾期的往来。<br>这一页，先留给安静。</div>
+            </div>
+            <div class="seal">安</div>
+          </div>
+          <div class="minimal-rule"></div>
+          <div class="text-link">
+            <span>去记下新的往来</span>
+            <span class="arrow">→</span>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section>
+      <header class="option-head">
+        <span class="option-name">C · 一眼行动</span>
+        <span class="option-note">空状态直接告诉下一步</span>
+      </header>
+      <div class="canvas">
+        <article class="card action-card">
+          <div class="card-head">
+            <span class="eyebrow">今日拾花</span>
+            <span class="meta">0 笔待办</span>
+          </div>
+          <div class="action-main">
+            <div class="action-icon">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                <path d="M5 4.5h14v15H5z"/>
+                <path d="M8 9h8M8 12.5h5.5"/>
+                <path d="m15.4 17 .9.9 2.2-2.4"/>
+              </svg>
+            </div>
+            <div>
+              <div class="action-title">今天没有要提醒的往来</div>
+              <div class="action-copy">新记一笔后，到期与逾期事项<br>会在这里替你留神。</div>
+            </div>
+          </div>
+          <div class="action-button">
+            <span>＋</span>
+            <span>记一笔</span>
+          </div>
+          <div class="action-foot">借出 · 借入 · 款项</div>
+        </article>
+      </div>
+    </section>
+
+    <section>
+      <header class="option-head">
+        <span class="option-name">D · 诗意插画</span>
+        <span class="option-note">最有品牌感，情绪更柔</span>
+      </header>
+      <div class="canvas">
+        <article class="card poetic-card">
+          <svg class="poetic-art" viewBox="0 0 140 140" fill="none" stroke="currentColor" stroke-width="1.25">
+            <path d="M70 80C46 80 30 65 30 48c17-4 32 3 40 16 8-13 23-20 40-16 0 17-16 32-40 32Z"/>
+            <path d="M70 80v43M70 103c-12 0-21-5.5-26-14M70 111c12 0 21-5.5 26-14"/>
+            <path d="M38 34c8-7 17-10 27-9M96 33c-7-6-15-9-24-8"/>
+          </svg>
+          <div class="card-head">
+            <span class="eyebrow">今日拾花</span>
+            <span class="meta">无事亦好</span>
+          </div>
+          <div class="poetic-title">今日无花待拾</div>
+          <div class="poetic-copy">没有到期或逾期的往来。等你记下下一段故事，这一页再重新热闹起来。</div>
+          <div class="poetic-chips">
+            <span class="chip">借出</span>
+            <span class="chip">借入</span>
+            <span class="chip">款项</span>
+          </div>
+          <div class="caption">花会再开</div>
+        </article>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
