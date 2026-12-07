@@ -1453,8 +1453,8 @@ class _QuickEntryPageState extends State<QuickEntryPage> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(10, 9, 10, 9),
       child: Container(
-        height: 74,
-        padding: const EdgeInsets.fromLTRB(12, 9, 8, 9),
+        height: 96,
+        padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
         decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.centerLeft,
@@ -1467,12 +1467,12 @@ class _QuickEntryPageState extends State<QuickEntryPage> {
         child: Row(
           children: [
             Container(
-              width: 40,
-              height: 40,
+              width: 46,
+              height: 46,
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: accent,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(14),
                 boxShadow: [
                   BoxShadow(
                     color: accent.withValues(alpha: .2),
@@ -1484,7 +1484,7 @@ class _QuickEntryPageState extends State<QuickEntryPage> {
               child: Text(
                 '¥',
                 style: AppTextStyles.mono(
-                  fontSize: 18,
+                  fontSize: 20,
                   fontWeight: FontWeight.w600,
                   color: context.paper2,
                 ),
@@ -1499,15 +1499,15 @@ class _QuickEntryPageState extends State<QuickEntryPage> {
                   Text(
                     borrowed ? '借入金额' : '借出金额',
                     style: AppTextStyles.sans(
-                      fontSize: 11.5,
+                      fontSize: 12,
                       fontWeight: FontWeight.w600,
                       color: context.ink3,
                       letterSpacing: .05,
                     ),
                   ),
-                  const SizedBox(height: 1),
+                  const SizedBox(height: 3),
                   SizedBox(
-                    height: 30,
+                    height: 46,
                     child: TextField(
                       key: const ValueKey('quick-amount'),
                       controller: _amountController,
@@ -1515,27 +1515,36 @@ class _QuickEntryPageState extends State<QuickEntryPage> {
                         decimal: true,
                       ),
                       textAlignVertical: TextAlignVertical.center,
-                      cursorHeight: 22,
+                      cursorHeight: 28,
                       onChanged: (_) => setState(() {}),
                       style: AppTextStyles.mono(
-                        fontSize: 22,
+                        fontSize: 28,
                         fontWeight: FontWeight.w600,
                         color: context.ink,
                         letterSpacing: -.3,
                         height: 1,
                       ),
                       strutStyle: const StrutStyle(
-                        fontSize: 22,
+                        fontSize: 28,
                         height: 1,
                         forceStrutHeight: true,
                       ),
-                      decoration: InputDecoration.collapsed(
+                      decoration: InputDecoration(
                         hintText: '0.00',
                         hintStyle: AppTextStyles.mono(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w400,
                           color: context.ink4,
                         ),
+                        filled: false,
+                        isDense: true,
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        disabledBorder: InputBorder.none,
+                        errorBorder: InputBorder.none,
+                        focusedErrorBorder: InputBorder.none,
+                        contentPadding: EdgeInsets.zero,
                       ),
                     ),
                   ),

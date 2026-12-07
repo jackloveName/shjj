@@ -282,6 +282,9 @@ void main() {
       amountField.decoration!.hintStyle!.fontSize,
       lessThanOrEqualTo(amountLabel.style!.fontSize!),
     );
+    expect(amountField.decoration!.border, InputBorder.none);
+    expect(amountField.decoration!.enabledBorder, InputBorder.none);
+    expect(amountField.decoration!.focusedBorder, InputBorder.none);
     await tester.enterText(find.byKey(const ValueKey('quick-amount')), '88');
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('quick-amount-clear')), findsOneWidget);
@@ -1099,7 +1102,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       tester.getSize(find.byKey(const ValueKey('quick-amount'))).height,
-      30,
+      46,
     );
   });
 
