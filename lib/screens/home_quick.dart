@@ -857,13 +857,12 @@ class QuickEntryPage extends StatefulWidget {
     required this.items,
     required this.records,
     required this.onQuadrantChanged,
-    required this.syncItems,
-    required this.onSyncItemsChanged,
     required this.onClose,
     required this.onSave,
     this.onCreateContact,
     this.initialItemName,
     this.initialRecord,
+    this.templateRecord,
   });
 
   final QuickQuadrant quadrant;
@@ -871,13 +870,12 @@ class QuickEntryPage extends StatefulWidget {
   final List<LibraryItem> items;
   final List<BorrowRecord> records;
   final ValueChanged<QuickQuadrant> onQuadrantChanged;
-  final bool syncItems;
-  final ValueChanged<bool> onSyncItemsChanged;
   final VoidCallback onClose;
   final ValueChanged<QuickEntryResult> onSave;
   final Future<ContactRecord?> Function()? onCreateContact;
   final String? initialItemName;
   final BorrowRecord? initialRecord;
+  final BorrowRecord? templateRecord;
 
   @override
   State<QuickEntryPage> createState() => _QuickEntryPageState();
@@ -898,6 +896,7 @@ class _QuickEntryPageState extends State<QuickEntryPage> {
   void initState() {
     super.initState();
     final initial = widget.initialRecord;
+    final template = widget.templateRecord;
     if (initial != null) {
       final contactIndex = widget.contacts.indexWhere(
         (contact) => contact.name == initial.who,
@@ -920,6 +919,27 @@ class _QuickEntryPageState extends State<QuickEntryPage> {
       _occurredAt =
           initial.occurredAt ?? DateTime(now.year, now.month, now.day);
       _dueAt = initial.dueAt;
+    } else if (template != null) {
+      final contactIndex = widget.contacts.indexWhere(
+        (contact) => contact.name == template.who,
+      );
+      if (contactIndex >= 0) {
+        _contactIndex = contactIndex;
+      } else {
+        _selectedContactOverride = ContactRecord(
+          name: template.who,
+          relation: template.relation,
+          initial: template.initial,
+          avatarIndex: template.avatarIndex,
+          subtitle: '',
+          balance: '',
+          tone: BalanceTone.muted,
+        );
+      }
+      _settlement = template.settlementMode;
+      final now = DateTime.now();
+      _occurredAt = DateTime(now.year, now.month, now.day);
+      _dueAt = DateTime(now.year, now.month, now.day + 7, 9);
     } else {
       final now = DateTime.now();
       _occurredAt = DateTime(now.year, now.month, now.day);
@@ -928,11 +948,15 @@ class _QuickEntryPageState extends State<QuickEntryPage> {
     _assetController = TextEditingController(
       text: initial?.kind == AssetKind.item
           ? (initial?.itemId ?? initial?.title ?? '')
+          : template?.kind == AssetKind.item
+          ? (template?.itemId ?? template?.title ?? '')
           : widget.initialItemName ?? '',
     );
     _amountController = TextEditingController(
       text: initial?.kind == AssetKind.money
           ? LedgerLogic.formatCents(LedgerLogic.effectiveAmountCents(initial!))
+          : template?.kind == AssetKind.money
+          ? LedgerLogic.formatCents(LedgerLogic.effectiveAmountCents(template!))
           : '',
     );
     _noteController = TextEditingController(text: initial?.note ?? '');
@@ -1229,30 +1253,39 @@ class _QuickEntryPageState extends State<QuickEntryPage> {
                           ),
                           Padding(
                             padding: const EdgeInsets.fromLTRB(13, 9, 13, 10),
-                            child: Wrap(
-                              spacing: 7,
-                              runSpacing: 6,
+                            child: Row(
                               children: [
-                                _DueQuickChip(
-                                  label: '7 天',
-                                  selected: _dueInDays(7),
-                                  onTap: () => _setDueInDays(7),
+                                Expanded(
+                                  child: _DueQuickChip(
+                                    label: '7天',
+                                    selected: _dueInDays(7),
+                                    onTap: () => _setDueInDays(7),
+                                  ),
                                 ),
-                                _DueQuickChip(
-                                  label: '30 天',
-                                  selected: _dueInDays(30),
-                                  onTap: () => _setDueInDays(30),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: _DueQuickChip(
+                                    label: '30天',
+                                    selected: _dueInDays(30),
+                                    onTap: () => _setDueInDays(30),
+                                  ),
                                 ),
-                                _DueQuickChip(
-                                  label: '本月底',
-                                  selected: _dueAtEndOfMonth,
-                                  onTap: () =>
-                                      setState(() => _dueAt = _endOfMonth()),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: _DueQuickChip(
+                                    label: '本月底',
+                                    selected: _dueAtEndOfMonth,
+                                    onTap: () =>
+                                        setState(() => _dueAt = _endOfMonth()),
+                                  ),
                                 ),
-                                _DueQuickChip(
-                                  label: '不设归还',
-                                  selected: _dueAt == null,
-                                  onTap: () => setState(() => _dueAt = null),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: _DueQuickChip(
+                                    label: '不设归还',
+                                    selected: _dueAt == null,
+                                    onTap: () => setState(() => _dueAt = null),
+                                  ),
                                 ),
                               ],
                             ),
@@ -1291,12 +1324,7 @@ class _QuickEntryPageState extends State<QuickEntryPage> {
                       ],
                     ),
                     const SizedBox(height: 14),
-                    _EntryDetailsSection(
-                      noteController: _noteController,
-                      canSyncItems: quadrant == QuickQuadrant.lendItem,
-                      syncItems: widget.syncItems,
-                      onSyncItemsChanged: widget.onSyncItemsChanged,
-                    ),
+                    _EntryDetailsSection(noteController: _noteController),
                   ],
                 ),
               ),
@@ -1375,7 +1403,7 @@ class _QuickEntryPageState extends State<QuickEntryPage> {
         occurredAt: _occurredAt,
         dueAt: _dueAt,
         note: _noteController.text.trim(),
-        syncToItems: quadrant == QuickQuadrant.lendItem && widget.syncItems,
+        syncToItems: quadrant == QuickQuadrant.lendItem,
         imagePaths: List.unmodifiable(_imagePaths),
       ),
     );
@@ -1478,26 +1506,36 @@ class _QuickEntryPageState extends State<QuickEntryPage> {
                     ),
                   ),
                   const SizedBox(height: 1),
-                  TextField(
-                    key: const ValueKey('quick-amount'),
-                    controller: _amountController,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    textAlignVertical: TextAlignVertical.center,
-                    onChanged: (_) => setState(() {}),
-                    style: AppTextStyles.mono(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w600,
-                      color: context.ink,
-                      letterSpacing: -.3,
-                    ),
-                    decoration: InputDecoration.collapsed(
-                      hintText: '0.00',
-                      hintStyle: AppTextStyles.mono(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w400,
-                        color: context.ink4,
+                  SizedBox(
+                    height: 30,
+                    child: TextField(
+                      key: const ValueKey('quick-amount'),
+                      controller: _amountController,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      textAlignVertical: TextAlignVertical.center,
+                      cursorHeight: 22,
+                      onChanged: (_) => setState(() {}),
+                      style: AppTextStyles.mono(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w600,
+                        color: context.ink,
+                        letterSpacing: -.3,
+                        height: 1,
+                      ),
+                      strutStyle: const StrutStyle(
+                        fontSize: 22,
+                        height: 1,
+                        forceStrutHeight: true,
+                      ),
+                      decoration: InputDecoration.collapsed(
+                        hintText: '0.00',
+                        hintStyle: AppTextStyles.mono(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w400,
+                          color: context.ink4,
+                        ),
                       ),
                     ),
                   ),
@@ -1902,17 +1940,9 @@ class _ItemImageSection extends StatelessWidget {
 }
 
 class _EntryDetailsSection extends StatelessWidget {
-  const _EntryDetailsSection({
-    required this.noteController,
-    required this.canSyncItems,
-    required this.syncItems,
-    required this.onSyncItemsChanged,
-  });
+  const _EntryDetailsSection({required this.noteController});
 
   final TextEditingController noteController;
-  final bool canSyncItems;
-  final bool syncItems;
-  final ValueChanged<bool> onSyncItemsChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -1965,48 +1995,6 @@ class _EntryDetailsSection extends StatelessWidget {
               ),
             ),
           ),
-          if (canSyncItems) ...[
-            const SizedBox(height: 14),
-            Container(
-              padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
-              decoration: BoxDecoration(
-                color: context.card2,
-                borderRadius: BorderRadius.circular(13),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '同步更新物品状态',
-                          style: AppTextStyles.sans(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                            color: context.ink,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '借出后，在物品库标记为漂在外',
-                          style: AppTextStyles.sans(
-                            fontSize: 10,
-                            color: context.ink4,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Switch.adaptive(
-                    value: syncItems,
-                    activeTrackColor: context.jade,
-                    onChanged: onSyncItemsChanged,
-                  ),
-                ],
-              ),
-            ),
-          ],
         ],
       ),
     );
@@ -2031,7 +2019,9 @@ class _DueQuickChip extends StatelessWidget {
       borderRadius: BorderRadius.circular(9),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+        height: 34,
+        padding: const EdgeInsets.symmetric(horizontal: 3),
+        alignment: Alignment.center,
         decoration: BoxDecoration(
           color: selected ? context.jadeSoft : context.card2,
           borderRadius: BorderRadius.circular(9),
@@ -2342,192 +2332,205 @@ class _ContactPickerSheetState extends State<_ContactPickerSheet> {
 
     return SafeArea(
       top: false,
-      child: Container(
-        height: MediaQuery.sizeOf(context).height * .72,
-        padding: const EdgeInsets.fromLTRB(18, 10, 18, 20),
-        decoration: BoxDecoration(
-          color: context.card,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * .72,
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: context.line,
-                  borderRadius: BorderRadius.circular(3),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    '选择往来对象',
-                    style: AppTextStyles.serif(
-                      fontSize: 20,
-                      color: context.ink,
-                    ),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(18, 10, 18, 20),
+          decoration: BoxDecoration(
+            color: context.card,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: context.line,
+                    borderRadius: BorderRadius.circular(3),
                   ),
                 ),
-                if (widget.canAddContact)
-                  TextButton(
-                    key: const ValueKey('contact-create-from-picker'),
-                    onPressed: () => Navigator.pop(context, ''),
-                    style: TextButton.styleFrom(
-                      foregroundColor: context.jade,
-                      minimumSize: const Size(0, 36),
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      textStyle: AppTextStyles.sans(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '选择往来对象',
+                      style: AppTextStyles.serif(
+                        fontSize: 20,
+                        color: context.ink,
                       ),
                     ),
-                    child: const Text('新增联系人'),
                   ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            TextField(
-              key: const ValueKey('contact-search-field'),
-              controller: _searchController,
-              textInputAction: TextInputAction.search,
-              onChanged: (value) => setState(() => _query = value),
-              decoration: InputDecoration(
-                hintText: '搜索已保存的联系人',
-                prefixIcon: const Icon(Icons.search_rounded, size: 19),
-              ),
-            ),
-            const SizedBox(height: 10),
-            Expanded(
-              child: filtered.isEmpty
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 18),
-                        child: Text(
-                          widget.contacts.isEmpty
-                              ? '还没有保存联系人\n请先到「我的 · 往来对象」添加'
-                              : '没有找到这位联系人',
-                          textAlign: TextAlign.center,
-                          style: AppTextStyles.sans(
-                            fontSize: 12,
-                            color: context.ink4,
-                            height: 1.8,
-                          ),
+                  if (widget.canAddContact)
+                    TextButton(
+                      key: const ValueKey('contact-create-from-picker'),
+                      onPressed: () => Navigator.pop(context, ''),
+                      style: TextButton.styleFrom(
+                        foregroundColor: context.jade,
+                        minimumSize: const Size(0, 36),
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        textStyle: AppTextStyles.sans(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
-                    )
-                  : ListView.separated(
-                      itemCount: filtered.length,
-                      separatorBuilder: (context, index) =>
-                          const SizedBox(height: 6),
-                      itemBuilder: (context, index) {
-                        final contact = filtered[index];
-                        final selected = contact.name == widget.selectedName;
-                        final subtitle = contact.subtitle
-                            .replaceAll('已结清', '')
-                            .replaceAll('已两清', '')
-                            .replaceAll(RegExp(r'^\s*·\s*|\s*·\s*$'), '')
-                            .trim();
-                        return Semantics(
-                          selected: selected,
-                          button: true,
-                          child: Material(
-                            key: ValueKey('contact-option-${contact.name}'),
-                            color: selected
-                                ? context.jadeSoft.withValues(alpha: .62)
-                                : Colors.transparent,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              side: BorderSide(
-                                color: selected
-                                    ? context.jade.withValues(alpha: .34)
-                                    : Colors.transparent,
-                              ),
+                      child: const Text('新增联系人'),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                key: const ValueKey('contact-search-field'),
+                controller: _searchController,
+                textInputAction: TextInputAction.search,
+                onChanged: (value) => setState(() => _query = value),
+                decoration: InputDecoration(
+                  hintText: '搜索已保存的联系人',
+                  prefixIcon: const Icon(Icons.search_rounded, size: 19),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Flexible(
+                child: filtered.isEmpty
+                    ? Center(
+                        heightFactor: 1,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 18,
+                            vertical: 26,
+                          ),
+                          child: Text(
+                            widget.contacts.isEmpty
+                                ? '还没有保存联系人\n请先到「我的 · 往来对象」添加'
+                                : '没有找到这位联系人',
+                            textAlign: TextAlign.center,
+                            style: AppTextStyles.sans(
+                              fontSize: 12,
+                              color: context.ink4,
+                              height: 1.8,
                             ),
-                            clipBehavior: Clip.antiAlias,
-                            child: InkWell(
-                              onTap: () => Navigator.pop(context, contact.name),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 9,
+                          ),
+                        ),
+                      )
+                    : ListView.separated(
+                        shrinkWrap: true,
+                        physics: const ClampingScrollPhysics(),
+                        itemCount: filtered.length,
+                        separatorBuilder: (context, index) =>
+                            const SizedBox(height: 6),
+                        itemBuilder: (context, index) {
+                          final contact = filtered[index];
+                          final selected = contact.name == widget.selectedName;
+                          final subtitle = contact.subtitle
+                              .replaceAll('已结清', '')
+                              .replaceAll('已两清', '')
+                              .replaceAll(RegExp(r'^\s*·\s*|\s*·\s*$'), '')
+                              .trim();
+                          return Semantics(
+                            selected: selected,
+                            button: true,
+                            child: Material(
+                              key: ValueKey('contact-option-${contact.name}'),
+                              color: selected
+                                  ? context.jadeSoft.withValues(alpha: .62)
+                                  : Colors.transparent,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                                side: BorderSide(
+                                  color: selected
+                                      ? context.jade.withValues(alpha: .34)
+                                      : Colors.transparent,
                                 ),
-                                child: Row(
-                                  children: [
-                                    AvatarBadge(
-                                      label: contact.initial,
-                                      paletteIndex: contact.avatarIndex,
-                                      size: 38,
-                                      radius: 12,
-                                      imagePath: contact.avatarPath,
-                                      fallbackIcon:
-                                          Icons.person_outline_rounded,
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Row(
-                                            children: [
-                                              RelationStamp(
-                                                relation: contact.relation,
-                                              ),
-                                              const SizedBox(width: 7),
-                                              Expanded(
-                                                child: Text(
-                                                  contact.name,
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  style: AppTextStyles.sans(
-                                                    fontSize: 14,
-                                                    fontWeight: FontWeight.w500,
-                                                    color: context.ink,
+                              ),
+                              clipBehavior: Clip.antiAlias,
+                              child: InkWell(
+                                onTap: () =>
+                                    Navigator.pop(context, contact.name),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 9,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      AvatarBadge(
+                                        label: contact.initial,
+                                        paletteIndex: contact.avatarIndex,
+                                        size: 38,
+                                        radius: 12,
+                                        imagePath: contact.avatarPath,
+                                        fallbackIcon:
+                                            Icons.person_outline_rounded,
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Row(
+                                              children: [
+                                                RelationStamp(
+                                                  relation: contact.relation,
+                                                ),
+                                                const SizedBox(width: 7),
+                                                Expanded(
+                                                  child: Text(
+                                                    contact.name,
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: AppTextStyles.sans(
+                                                      fontSize: 14,
+                                                      fontWeight:
+                                                          FontWeight.w500,
+                                                      color: context.ink,
+                                                    ),
                                                   ),
+                                                ),
+                                              ],
+                                            ),
+                                            if (subtitle.isNotEmpty) ...[
+                                              const SizedBox(height: 3),
+                                              Text(
+                                                subtitle,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: AppTextStyles.sans(
+                                                  fontSize: 10.5,
+                                                  color: context.ink3,
                                                 ),
                                               ),
                                             ],
-                                          ),
-                                          if (subtitle.isNotEmpty) ...[
-                                            const SizedBox(height: 3),
-                                            Text(
-                                              subtitle,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: AppTextStyles.sans(
-                                                fontSize: 10.5,
-                                                color: context.ink3,
-                                              ),
-                                            ),
                                           ],
-                                        ],
+                                        ),
                                       ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      '借过 ${LedgerLogic.itemLendCountFor(contactName: contact.name, records: widget.records)} 次',
-                                      style: AppTextStyles.mono(
-                                        fontSize: 10.5,
-                                        color: context.ink3,
+                                      const SizedBox(width: 8),
+                                      Text(
+                                        '借过 ${LedgerLogic.itemLendCountFor(contactName: contact.name, records: widget.records)} 次',
+                                        style: AppTextStyles.mono(
+                                          fontSize: 10.5,
+                                          color: context.ink3,
+                                        ),
                                       ),
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                        );
-                      },
-                    ),
-            ),
-          ],
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -965,6 +965,7 @@ class ItemDetailPage extends StatelessWidget {
     super.key,
     required this.item,
     required this.records,
+    this.contacts = const [],
     required this.onBack,
     required this.onOpenRecord,
     required this.onOpenReminder,
@@ -974,6 +975,7 @@ class ItemDetailPage extends StatelessWidget {
 
   final LibraryItem item;
   final List<BorrowRecord> records;
+  final List<ContactRecord> contacts;
   final VoidCallback onBack;
   final ValueChanged<BorrowRecord> onOpenRecord;
   final ValueChanged<BorrowRecord> onOpenReminder;
@@ -993,6 +995,15 @@ class ItemDetailPage extends StatelessWidget {
         .where((record) => record.isOpen)
         .toList();
     final currentLoan = openItemRecords.isEmpty ? null : openItemRecords.first;
+    String? currentLoanAvatarPath;
+    if (currentLoan != null) {
+      for (final contact in contacts) {
+        if (contact.name == currentLoan.who) {
+          currentLoanAvatarPath = contact.avatarPath;
+          break;
+        }
+      }
+    }
     final latestRecord = itemRecords.isEmpty ? null : itemRecords.first;
     final storedLendCount = _storedLendCount(item);
     final totalLendCount = storedLendCount > itemRecords.length
@@ -1102,25 +1113,13 @@ class ItemDetailPage extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 18),
-                    Row(
-                      children: [
-                        StatusStamp(
-                          label: item.state,
-                          tone: item.isLent ? StatusTone.due : StatusTone.ok,
-                          solid: item.isLent,
-                        ),
-                        const SizedBox(width: 9),
-                        Expanded(
-                          child: Text(
-                            item.name,
-                            style: AppTextStyles.serif(
-                              fontSize: 26,
-                              color: context.ink,
-                              letterSpacing: .04,
-                            ),
-                          ),
-                        ),
-                      ],
+                    Text(
+                      item.name,
+                      style: AppTextStyles.serif(
+                        fontSize: 26,
+                        color: context.ink,
+                        letterSpacing: .04,
+                      ),
                     ),
                     if (!item.isLent) ...[
                       const SizedBox(height: 6),
@@ -1144,10 +1143,11 @@ class ItemDetailPage extends StatelessWidget {
                       const BrandSectionHeader(title: '一笺借出'),
                       _CurrentLoanCard(
                         record: currentLoan,
+                        avatarPath: currentLoanAvatarPath,
                         dateLabel: _recordDateLabel(currentLoan),
                         dueLabel: currentLoan.dueAt == null
-                            ? '未约定归还日期'
-                            : '约定 ${_formatFullDate(currentLoan.dueAt!)} 归还',
+                            ? '未约定'
+                            : _formatFullDate(currentLoan.dueAt!),
                         onOpenRecord: () => onOpenRecord(currentLoan),
                         onReminder: () => onOpenReminder(currentLoan),
                       ),
@@ -1240,39 +1240,16 @@ class ItemDetailPage extends StatelessWidget {
   }
 
   Future<void> _deleteItem(BuildContext context) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: context.card,
-        surfaceTintColor: Colors.transparent,
-        title: Text(
-          '删除「${item.name}」？',
-          style: AppTextStyles.serif(fontSize: 20, color: context.ink),
-        ),
-        content: Text(
-          item.isLent
-              ? '该物品仍在漂流中。删除物品档案不会结清对应的借出记录。'
-              : '物品档案将从物品库中移除，历史借出记录仍会保留。',
-          style: AppTextStyles.sans(
-            fontSize: 12,
-            color: context.ink3,
-            height: 1.7,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('取消'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            style: TextButton.styleFrom(foregroundColor: context.cinnabar),
-            child: const Text('确认删除'),
-          ),
-        ],
-      ),
+    final confirmed = await showLedgerConfirmationDialog(
+      context,
+      title: '删除「${item.name}」？',
+      message: item.isLent
+          ? '该物品仍在漂流中。删除物品档案不会结清对应的借出记录。'
+          : '物品档案将从物品库中移除，历史借出记录仍会保留。',
+      confirmLabel: '确认删除',
+      danger: true,
     );
-    if (confirmed == true && context.mounted) onDelete();
+    if (confirmed && context.mounted) onDelete();
   }
 }
 
@@ -1334,6 +1311,7 @@ class _ItemStatsCard extends StatelessWidget {
 class _CurrentLoanCard extends StatelessWidget {
   const _CurrentLoanCard({
     required this.record,
+    required this.avatarPath,
     required this.dateLabel,
     required this.dueLabel,
     required this.onOpenRecord,
@@ -1341,6 +1319,7 @@ class _CurrentLoanCard extends StatelessWidget {
   });
 
   final BorrowRecord record;
+  final String? avatarPath;
   final String dateLabel;
   final String dueLabel;
   final VoidCallback onOpenRecord;
@@ -1348,24 +1327,47 @@ class _CurrentLoanCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final remoteAvatar =
+        avatarPath != null &&
+        (avatarPath!.startsWith('http://') ||
+            avatarPath!.startsWith('https://'));
+    final dueColor = switch (record.tone) {
+      StatusTone.due => context.cinnabar,
+      StatusTone.today => context.gamboge,
+      _ => context.ink2,
+    };
     return Container(
-      padding: const EdgeInsets.fromLTRB(14, 13, 14, 9),
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
       decoration: BoxDecoration(
-        color: context.card,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            context.card,
+            Color.alphaBlend(
+              context.jadeSoft.withValues(alpha: .38),
+              context.card,
+            ),
+          ],
+        ),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: context.line),
+        border: Border.all(color: context.jade.withValues(alpha: .16)),
       ),
       child: Column(
         children: [
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               AvatarBadge(
+                key: const ValueKey('current-loan-avatar'),
                 label: record.initial,
                 paletteIndex: record.avatarIndex,
-                size: 42,
-                radius: 13,
-                fontSize: 15,
+                size: 44,
+                radius: 22,
+                fontSize: 16,
+                imagePath: remoteAvatar ? null : avatarPath,
+                imageUrl: remoteAvatar ? avatarPath : null,
+                fallbackIcon: Icons.person_outline_rounded,
               ),
               const SizedBox(width: 11),
               Expanded(
@@ -1389,36 +1391,14 @@ class _CurrentLoanCard extends StatelessWidget {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 4),
                     Text(
-                      '$dateLabel 借出 · ${record.meta}',
+                      record.meta,
                       style: AppTextStyles.sans(
                         fontSize: 10.5,
                         color: context.ink3,
                       ),
                     ),
-                    const SizedBox(height: 3),
-                    Text(
-                      dueLabel,
-                      style: AppTextStyles.sans(
-                        fontSize: 10.5,
-                        color: record.tone == StatusTone.due
-                            ? context.cinnabar
-                            : context.ink3,
-                      ),
-                    ),
-                    if (record.note.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        record.note,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTextStyles.sans(
-                          fontSize: 10,
-                          color: context.ink4,
-                        ),
-                      ),
-                    ],
                   ],
                 ),
               ),
@@ -1426,38 +1406,154 @@ class _CurrentLoanCard extends StatelessWidget {
               StatusStamp(label: record.state, tone: record.tone),
             ],
           ),
-          const SizedBox(height: 8),
-          Divider(height: 1, color: context.line2),
-          Row(
-            children: [
-              TextButton(
-                onPressed: onOpenRecord,
-                style: TextButton.styleFrom(
-                  foregroundColor: context.ink2,
-                  minimumSize: const Size(0, 38),
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  textStyle: AppTextStyles.sans(fontSize: 10.5),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
+            decoration: BoxDecoration(
+              color: context.card.withValues(alpha: .74),
+              borderRadius: BorderRadius.circular(13),
+              border: Border.all(color: context.line2),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _LoanInfoCell(label: '借出日期', value: dateLabel),
                 ),
-                child: const Text('查看记录'),
-              ),
-              const Spacer(),
-              TextButton(
-                onPressed: onReminder,
-                style: TextButton.styleFrom(
-                  foregroundColor: context.jade,
-                  minimumSize: const Size(0, 38),
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  textStyle: AppTextStyles.sans(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w600,
+                Container(
+                  width: 1,
+                  height: 30,
+                  margin: const EdgeInsets.symmetric(horizontal: 12),
+                  color: context.line2,
+                ),
+                Expanded(
+                  child: _LoanInfoCell(
+                    label: '约定归还',
+                    value: dueLabel,
+                    valueColor: dueColor,
                   ),
                 ),
-                child: const Text('提醒一下'),
+              ],
+            ),
+          ),
+          if (record.note.isNotEmpty) ...[
+            const SizedBox(height: 9),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.notes_rounded, size: 14, color: context.ink4),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    record.note,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.sans(
+                      fontSize: 10.5,
+                      color: context.ink3,
+                      height: 1.55,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: TextButton.icon(
+                  onPressed: onOpenRecord,
+                  style: TextButton.styleFrom(
+                    foregroundColor: context.ink2,
+                    backgroundColor: context.card2,
+                    minimumSize: const Size.fromHeight(42),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      side: BorderSide(color: context.line),
+                    ),
+                    textStyle: AppTextStyles.sans(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  icon: const Icon(Icons.receipt_long_outlined, size: 16),
+                  label: const Text('查看记录'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: TextButton.icon(
+                  onPressed: onReminder,
+                  style: TextButton.styleFrom(
+                    foregroundColor: context.jade,
+                    backgroundColor: context.jadeSoft,
+                    minimumSize: const Size.fromHeight(42),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      side: BorderSide(
+                        color: context.jade.withValues(alpha: .18),
+                      ),
+                    ),
+                    textStyle: AppTextStyles.sans(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  icon: const Icon(
+                    Icons.notifications_active_outlined,
+                    size: 16,
+                  ),
+                  label: const Text('提醒一下'),
+                ),
               ),
             ],
           ),
         ],
       ),
+    );
+  }
+}
+
+class _LoanInfoCell extends StatelessWidget {
+  const _LoanInfoCell({
+    required this.label,
+    required this.value,
+    this.valueColor,
+  });
+
+  final String label;
+  final String value;
+  final Color? valueColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: AppTextStyles.sans(
+            fontSize: 9,
+            color: context.ink4,
+            letterSpacing: .04,
+          ),
+        ),
+        const SizedBox(height: 3),
+        Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AppTextStyles.mono(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: valueColor ?? context.ink2,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -2052,11 +2148,20 @@ class _ContactRelationChoice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final relationColor = RelationStamp.colorFor(context, label);
+    final fillAlpha = selected
+        ? (context.isDark ? .26 : .17)
+        : (context.isDark ? .11 : .07);
     return Material(
-      color: selected ? context.jadeSoft : context.card2,
+      key: ValueKey('contact-relation-$label'),
+      color: Color.alphaBlend(
+        relationColor.withValues(alpha: fillAlpha),
+        context.card,
+      ),
       shape: StadiumBorder(
         side: BorderSide(
-          color: selected ? context.jade.withValues(alpha: .55) : context.line,
+          color: relationColor.withValues(alpha: selected ? .62 : .22),
+          width: selected ? 1.2 : 1,
         ),
       ),
       child: InkWell(
@@ -2069,8 +2174,8 @@ class _ContactRelationChoice extends StatelessWidget {
               label,
               style: AppTextStyles.sans(
                 fontSize: 12.5,
-                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                color: selected ? context.jade : context.ink3,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                color: relationColor,
               ),
             ),
           ),
@@ -2107,9 +2212,22 @@ class _ContactDetailPageState extends State<ContactDetailPage> {
     final relatedRecords = widget.records
         .where((record) => record.who == contact.name)
         .toList();
-    final openItemRecords = relatedRecords
-        .where((record) => record.kind == AssetKind.item && record.isOpen)
-        .toList();
+    final itemRecords =
+        relatedRecords.where((record) => record.kind == AssetKind.item).toList()
+          ..sort((left, right) {
+            if (left.isOpen != right.isOpen) return left.isOpen ? -1 : 1;
+            return LedgerLogic.effectiveOccurredAt(right)
+                .compareTo(LedgerLogic.effectiveOccurredAt(left));
+          });
+    final moneyRecords =
+        relatedRecords
+            .where((record) => record.kind == AssetKind.money)
+            .toList()
+          ..sort((left, right) {
+            if (left.isOpen != right.isOpen) return left.isOpen ? -1 : 1;
+            return LedgerLogic.effectiveOccurredAt(right)
+                .compareTo(LedgerLogic.effectiveOccurredAt(left));
+          });
     final lentItemCount = relatedRecords
         .where(
           (record) =>
@@ -2156,20 +2274,32 @@ class _ContactDetailPageState extends State<ContactDetailPage> {
                 borrowedMoneyCount: borrowedMoneyCount,
               ),
               const BrandSectionHeader(
-                key: ValueKey('contact-open-items-header'),
-                title: '在借物品',
+                key: ValueKey('contact-item-records-header'),
+                title: '物品往来',
               ),
-              if (openItemRecords.isEmpty)
+              if (itemRecords.isEmpty)
                 _ContactEmptyCard(
                   icon: Icons.inventory_2_outlined,
-                  message: '暂时没有物品在外',
+                  message: '暂时没有物品往来',
                 ),
-              ...openItemRecords.map(
-                (record) => _ContactOpenItemCard(
+              ...itemRecords.map(
+                (record) => _ContactItemRecordCard(
                   record: record,
                   onTap: () => widget.onOpenRecord(record),
                 ),
               ),
+              if (moneyRecords.isNotEmpty) ...[
+                const BrandSectionHeader(
+                  key: ValueKey('contact-money-records-header'),
+                  title: '金钱往来',
+                ),
+                ...moneyRecords.map(
+                  (record) => _ContactMoneyRecordCard(
+                    record: record,
+                    onTap: () => widget.onOpenRecord(record),
+                  ),
+                ),
+              ],
               BrandSectionHeader(
                 key: const ValueKey('contact-memo-header'),
                 title: '人情备忘录',
@@ -2598,14 +2728,16 @@ class _ContactCardFramePainter extends CustomPainter {
   }
 }
 
-class _ContactOpenItemCard extends StatelessWidget {
-  const _ContactOpenItemCard({required this.record, required this.onTap});
+class _ContactItemRecordCard extends StatelessWidget {
+  const _ContactItemRecordCard({required this.record, required this.onTap});
 
   final BorrowRecord record;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final outgoing = record.direction == RecordDirection.out;
+    final accent = outgoing ? context.jade : context.gamboge;
     final imagePath = record.imagePaths.isEmpty
         ? null
         : record.imagePaths.first;
@@ -2622,6 +2754,7 @@ class _ContactOpenItemCard extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
+        key: ValueKey('contact-item-record-${record.id}'),
         color: context.card,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(17),
@@ -2651,15 +2784,146 @@ class _ContactOpenItemCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        record.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTextStyles.sans(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w600,
-                          color: context.ink,
-                        ),
+                      Row(
+                        children: [
+                          StatusStamp(label: record.state, tone: record.tone),
+                          const SizedBox(width: 7),
+                          Expanded(
+                            child: Text(
+                              record.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextStyles.sans(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                                color: context.ink,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 5),
+                      Row(
+                        children: [
+                          Text(
+                            outgoing ? '我借出' : '我借入',
+                            style: AppTextStyles.sans(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                              color: accent,
+                            ),
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            '·',
+                            style: AppTextStyles.sans(
+                              fontSize: 10,
+                              color: context.ink4,
+                            ),
+                          ),
+                          const SizedBox(width: 5),
+                          Flexible(
+                            child: Text(
+                              record.meta,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextStyles.sans(
+                                fontSize: 10.5,
+                                color: context.ink3,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 18,
+                  color: context.ink4,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ContactMoneyRecordCard extends StatelessWidget {
+  const _ContactMoneyRecordCard({required this.record, required this.onTap});
+
+  final BorrowRecord record;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final outgoing = record.direction == RecordDirection.out;
+    final accent = outgoing ? context.jade : context.gamboge;
+    final soft = outgoing ? context.jadeSoft : context.gambogeSoft;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        key: ValueKey('contact-money-record-${record.id}'),
+        color: context.card,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(17),
+          side: BorderSide(color: context.line),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 11, 12, 11),
+            child: Row(
+              children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: soft,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(
+                    outgoing
+                        ? Icons.north_east_rounded
+                        : Icons.south_west_rounded,
+                    size: 21,
+                    color: accent,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Text(
+                            outgoing ? '我借出' : '我借入',
+                            style: AppTextStyles.sans(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w600,
+                              color: context.ink,
+                            ),
+                          ),
+                          const SizedBox(width: 7),
+                          Flexible(
+                            child: Text(
+                              record.title.isEmpty ? '借款' : record.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextStyles.sans(
+                                fontSize: 10.5,
+                                color: context.ink4,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 6),
                       Row(
@@ -2682,11 +2946,25 @@ class _ContactOpenItemCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                const SizedBox(width: 8),
-                Icon(
-                  Icons.chevron_right_rounded,
-                  size: 18,
-                  color: context.ink4,
+                const SizedBox(width: 10),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      record.amount,
+                      style: AppTextStyles.mono(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: accent,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 17,
+                      color: context.ink4,
+                    ),
+                  ],
                 ),
               ],
             ),

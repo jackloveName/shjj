@@ -68,12 +68,11 @@ class _AppFlowState extends State<AppFlow> with WidgetsBindingObserver {
   LibraryItem? _editingItem;
   BorrowRecord _selectedRecord = SampleData.records.first;
   LegalDocumentType _legalDocumentType = LegalDocumentType.privacy;
-  bool _syncItems = true;
   String? _initialItemName;
   BorrowRecord? _editingRecord;
-  AppScreen _recordDetailBackScreen = AppScreen.shell;
-  MainTab _recordDetailBackTab = MainTab.home;
+  BorrowRecord? _templateRecord;
   final List<BorrowRecord> _recordDetailStack = [];
+  final List<({AppScreen screen, MainTab tab})> _navigationStack = [];
   AppScreen _quickBackScreen = AppScreen.shell;
   final LedgerRepository _repository = LedgerRepository();
   final DueNotificationService _notifications = DueNotificationService();
@@ -81,6 +80,7 @@ class _AppFlowState extends State<AppFlow> with WidgetsBindingObserver {
   late final GuestLedgerStore _guestStore;
   late final LedgerCloudStore _cloudStore;
   bool _notificationPermissionGranted = false;
+  bool _bootstrapping = true;
   int _reminderLeadDays = ReminderPreferences.defaultLeadDays;
   bool _updateCheckStarted = false;
   final Map<String, Map<String, DateTime>> _deleted = {};
@@ -143,6 +143,7 @@ class _AppFlowState extends State<AppFlow> with WidgetsBindingObserver {
         _clearLedger();
       }
       setState(() {
+        _bootstrapping = false;
         _screen = AppScreen.shell;
         _tab = MainTab.home;
       });
@@ -154,6 +155,7 @@ class _AppFlowState extends State<AppFlow> with WidgetsBindingObserver {
       final cached = await _guestStore.load();
       if (!mounted) return;
       _applySnapshot(cached ?? _sampleSnapshot);
+      setState(() => _bootstrapping = false);
     }
     unawaited(_prepareNotifications());
   }
@@ -166,7 +168,12 @@ class _AppFlowState extends State<AppFlow> with WidgetsBindingObserver {
       if (error.statusCode == 401) {
         await _session.clear();
         widget.services.api.token = null;
-        if (mounted) setState(() => _screen = AppScreen.login);
+        if (mounted) {
+          setState(() {
+            _navigationStack.clear();
+            _screen = AppScreen.login;
+          });
+        }
         return;
       }
     } on Object {
@@ -596,8 +603,7 @@ class _AppFlowState extends State<AppFlow> with WidgetsBindingObserver {
         if (index >= 0) {
           _records = [..._records]..[index] = record;
         }
-        if (existing.kind == AssetKind.item &&
-            (entry.quadrant != QuickQuadrant.lendItem || entry.syncToItems)) {
+        if (existing.kind == AssetKind.item) {
           _items = LedgerLogic.syncItemOnDelete(
             items: _items,
             record: existing,
@@ -614,6 +620,7 @@ class _AppFlowState extends State<AppFlow> with WidgetsBindingObserver {
         _recordDetailStack[_recordDetailStack.length - 1] = record;
       }
       _editingRecord = null;
+      _templateRecord = null;
     });
     _persistLedger();
     if (_notificationPermissionGranted) {
@@ -637,6 +644,7 @@ class _AppFlowState extends State<AppFlow> with WidgetsBindingObserver {
   void _editRecord(BorrowRecord record) {
     setState(() {
       _editingRecord = record;
+      _templateRecord = null;
       _initialItemName = null;
       _quickBackScreen = AppScreen.recordDetail;
       _quadrant = switch ((record.direction, record.kind)) {
@@ -647,6 +655,46 @@ class _AppFlowState extends State<AppFlow> with WidgetsBindingObserver {
       };
       _screen = AppScreen.quick;
     });
+  }
+
+  void _repeatRecord(BorrowRecord record) {
+    setState(() {
+      _editingRecord = null;
+      _templateRecord = record;
+      _initialItemName = record.kind == AssetKind.item
+          ? record.itemId ?? record.title.replaceAll(RegExp(r'[《》]'), '')
+          : null;
+      _quickBackScreen = AppScreen.recordDetail;
+      _quadrant = switch ((record.direction, record.kind)) {
+        (RecordDirection.borrowed, AssetKind.item) => QuickQuadrant.borrowItem,
+        (RecordDirection.borrowed, _) => QuickQuadrant.borrowCash,
+        (_, AssetKind.item) => QuickQuadrant.lendItem,
+        _ => QuickQuadrant.lendCash,
+      };
+      _screen = AppScreen.quick;
+    });
+  }
+
+  void _extendRecord(BorrowRecord record, DateTime dueAt) {
+    final index = _records.indexWhere((item) => item.id == record.id);
+    if (index < 0) return;
+    final dateLabel =
+        '${dueAt.year}-${dueAt.month.toString().padLeft(2, '0')}-${dueAt.day.toString().padLeft(2, '0')}';
+    final updated = LedgerLogic.refreshRecordStatus(
+      LedgerLogic.extendDueDate(record, dueAt, dateLabel: dateLabel),
+    );
+    setState(() {
+      _records = [..._records]..[index] = updated;
+      _selectedRecord = updated;
+      if (_recordDetailStack.isNotEmpty) {
+        _recordDetailStack[_recordDetailStack.length - 1] = updated;
+      }
+    });
+    _persistLedger();
+    if (_notificationPermissionGranted) {
+      unawaited(_notifications.syncRecord(updated));
+    }
+    _showNoticeAfterFrame('已续借至 $dateLabel');
   }
 
   void _settleRecord(BorrowRecord record, SettlementType type) {
@@ -687,10 +735,25 @@ class _AppFlowState extends State<AppFlow> with WidgetsBindingObserver {
     final index = _records.indexWhere((item) => item.id == record.id);
     if (index < 0) return;
     final previousImages = record.imagePaths;
+    final lendImages = record.lendImagePaths.isNotEmpty
+        ? record.lendImagePaths
+        : record.imagePaths;
+    final combinedImages = <String>{...lendImages, ...imagePaths}.toList();
+    final now = DateTime.now();
     final updated = record.copyWith(
-      imagePaths: List.unmodifiable(imagePaths),
+      imagePaths: List.unmodifiable(combinedImages),
+      lendImagePaths: lendImages,
+      returnImagePaths: List.unmodifiable(imagePaths),
       note: note,
-      updatedAt: DateTime.now(),
+      events: [
+        ...record.events,
+        RecordEvent(
+          type: RecordEventType.edited,
+          at: now,
+          detail: '补充了归还照片与备注',
+        ),
+      ],
+      updatedAt: now,
     );
     setState(() {
       _records = [..._records]..[index] = updated;
@@ -761,6 +824,8 @@ class _AppFlowState extends State<AppFlow> with WidgetsBindingObserver {
     setState(() {
       _items = [nextItem, ..._items];
       _restoreDeleted('items', nextItem.name);
+      _navigationStack.clear();
+      _editingItem = null;
       _tab = MainTab.items;
       _screen = AppScreen.shell;
     });
@@ -775,26 +840,59 @@ class _AppFlowState extends State<AppFlow> with WidgetsBindingObserver {
       return;
     }
     _updateItem(item);
-    setState(() {
-      _editingItem = null;
-      _screen = AppScreen.itemDetail;
-      _tab = MainTab.items;
-    });
+    setState(() => _editingItem = null);
+    _goBack(fallbackTab: MainTab.items);
   }
 
   void _openContacts() {
-    setState(() {
-      _screen = AppScreen.contacts;
-      _tab = MainTab.mine;
-    });
+    _pushScreen(AppScreen.contacts, tab: MainTab.mine);
+  }
+
+  void _openProfileEdit() {
+    if (!_session.loggedIn) return;
+    _pushScreen(AppScreen.profileEdit, tab: MainTab.mine);
+  }
+
+  String? _avatarPathForContact(String name) {
+    for (final contact in _contacts) {
+      if (contact.name == name) return contact.avatarPath;
+    }
+    return null;
+  }
+
+  Future<void> _saveProfile(String nickName, String? avatarPath) async {
+    final remoteAvatar = avatarPath == null || avatarPath.isEmpty
+        ? null
+        : avatarPath.startsWith('http://') || avatarPath.startsWith('https://')
+        ? avatarPath
+        : await widget.services.files.uploadPath(avatarPath);
+    await widget.services.profile.updateUserInfo(
+      nickName: nickName,
+      avatarUrl: remoteAvatar ?? '',
+    );
+    final raw = {
+      ...?_session.user?.raw,
+      'nickName': nickName,
+      'pic': remoteAvatar ?? '',
+    };
+    await _session.updateUser(
+      RemoteUserProfile(
+        displayName: nickName,
+        avatarUrl: remoteAvatar,
+        raw: raw,
+      ),
+    );
+    if (avatarPath != null && _isLocalMediaPath(avatarPath)) {
+      unawaited(_deleteMediaFile(avatarPath));
+    }
+    if (!mounted) return;
+    _goBack(fallbackTab: MainTab.mine);
+    _showNoticeAfterFrame('个人资料已更新');
   }
 
   void _saveContact(ContactRecord contact) {
     if (!_addContactToLedger(contact)) return;
-    setState(() {
-      _screen = AppScreen.contacts;
-      _tab = MainTab.mine;
-    });
+    _goBack(fallbackTab: MainTab.mine);
   }
 
   bool _addContactToLedger(ContactRecord contact) {
@@ -857,6 +955,7 @@ class _AppFlowState extends State<AppFlow> with WidgetsBindingObserver {
       _markDeleted('items', name);
       _items = _items.where((item) => item.name != name).toList();
       _editingItem = null;
+      _navigationStack.clear();
       _screen = AppScreen.shell;
       _tab = MainTab.items;
     });
@@ -882,6 +981,7 @@ class _AppFlowState extends State<AppFlow> with WidgetsBindingObserver {
           ? SampleData.records.first
           : _records.first;
       _recordDetailStack.clear();
+      _navigationStack.clear();
       _screen = AppScreen.shell;
       _tab = MainTab.home;
     });
@@ -982,6 +1082,7 @@ class _AppFlowState extends State<AppFlow> with WidgetsBindingObserver {
     _applySnapshot(_sampleSnapshot);
     if (!mounted) return;
     setState(() {
+      _navigationStack.clear();
       _screen = AppScreen.login;
       _tab = MainTab.home;
     });
@@ -1026,6 +1127,7 @@ class _AppFlowState extends State<AppFlow> with WidgetsBindingObserver {
       _selectedRecord = SampleData.records.first;
       _selectedItem = SampleData.items.first;
       _selectedContact = SampleData.contacts.first;
+      _navigationStack.clear();
       _screen = AppScreen.login;
       _tab = MainTab.home;
     });
@@ -1037,12 +1139,63 @@ class _AppFlowState extends State<AppFlow> with WidgetsBindingObserver {
     setState(() {
       _tab = tab;
       _screen = AppScreen.shell;
+      _navigationStack.clear();
       _initialItemName = null;
+      _editingRecord = null;
+      _templateRecord = null;
     });
     unawaited(_prepareNotifications());
     _scheduleUpdateCheck();
     if (notice != null) {
       _showNoticeAfterFrame(notice);
+    }
+  }
+
+  void _pushScreen(AppScreen screen, {MainTab? tab}) {
+    setState(() {
+      _navigationStack.add((screen: _screen, tab: _tab));
+      _screen = screen;
+      if (tab != null) _tab = tab;
+    });
+  }
+
+  void _goBack({MainTab fallbackTab = MainTab.home}) {
+    setState(() {
+      if (_navigationStack.isNotEmpty) {
+        final previous = _navigationStack.removeLast();
+        _screen = previous.screen;
+        _tab = previous.tab;
+      } else {
+        _screen = AppScreen.shell;
+        _tab = fallbackTab;
+      }
+    });
+  }
+
+  void _handleSystemBack() {
+    if (_bootstrapping) return;
+    if (_screen == AppScreen.quick) {
+      _closeQuick();
+      return;
+    }
+    if (_screen == AppScreen.recordDetail) {
+      if (_recordDetailStack.length > 1) {
+        setState(() {
+          _recordDetailStack.removeLast();
+          _selectedRecord = _recordDetailStack.last;
+        });
+      } else {
+        _recordDetailStack.clear();
+        _goBack();
+      }
+      return;
+    }
+    if (_navigationStack.isNotEmpty) {
+      _goBack();
+      return;
+    }
+    if (_screen != AppScreen.shell) {
+      setState(() => _screen = AppScreen.shell);
     }
   }
 
@@ -1076,30 +1229,28 @@ class _AppFlowState extends State<AppFlow> with WidgetsBindingObserver {
     setState(() {
       _initialItemName = null;
       _editingRecord = null;
+      _templateRecord = null;
       _quadrant = quadrant;
       _quickBackScreen = AppScreen.shell;
       _screen = AppScreen.quick;
     });
   }
 
-  void _openRecordDetail(
-    BorrowRecord record, {
-    required AppScreen backScreen,
-    required MainTab backTab,
-  }) {
+  void _openRecordDetail(BorrowRecord record) {
+    if (_screen == AppScreen.recordDetail) {
+      setState(() {
+        _selectedRecord = record;
+        _recordDetailStack.add(record);
+      });
+      return;
+    }
     setState(() {
       _selectedRecord = record;
-      if (_screen == AppScreen.recordDetail) {
-        _recordDetailStack.add(record);
-      } else {
-        _recordDetailStack
-          ..clear()
-          ..add(record);
-        _recordDetailBackScreen = backScreen;
-        _recordDetailBackTab = backTab;
-      }
-      _screen = AppScreen.recordDetail;
+      _recordDetailStack
+        ..clear()
+        ..add(record);
     });
+    _pushScreen(AppScreen.recordDetail);
   }
 
   void _closeQuick() {
@@ -1107,40 +1258,25 @@ class _AppFlowState extends State<AppFlow> with WidgetsBindingObserver {
       _screen = _quickBackScreen;
       _initialItemName = null;
       _editingRecord = null;
+      _templateRecord = null;
     });
   }
 
   Future<void> _showAddItemRequiredDialog() async {
-    final goToCreate = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('请先添加物品'),
-        content: const Text('新增往来前，请先到物品库添加至少一件物品。'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('取消'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('去新增物品'),
-          ),
-        ],
-      ),
+    final goToCreate = await showLedgerConfirmationDialog(
+      context,
+      title: '请先添加物品',
+      message: '新增往来前，请先到物品库添加至少一件物品。',
+      confirmLabel: '去新增物品',
     );
     if (goToCreate != true || !mounted) return;
-    setState(() {
-      _editingItem = null;
-      _screen = AppScreen.itemCreate;
-      _tab = MainTab.items;
-    });
+    setState(() => _editingItem = null);
+    _pushScreen(AppScreen.itemCreate, tab: MainTab.items);
   }
 
   void _openLegalDocument(LegalDocumentType type) {
-    setState(() {
-      _legalDocumentType = type;
-      _screen = AppScreen.legalDocument;
-    });
+    setState(() => _legalDocumentType = type);
+    _pushScreen(AppScreen.legalDocument);
   }
 
   void _showNoticeAfterFrame(String message) {
@@ -1170,45 +1306,92 @@ class _AppFlowState extends State<AppFlow> with WidgetsBindingObserver {
             : target.kind == AssetKind.item
             ? target.title
             : '那笔${target.amount.replaceFirst(RegExp(r'^[+−]'), '')}',
-        daysLate: target?.dueAt == null
-            ? 2
-            : DateTime.now().difference(target!.dueAt!).inDays.clamp(0, 999),
+        daysLate: target == null ? 2 : LedgerLogic.elapsedDaysFor(target),
         onCopy: (text) => Navigator.pop(sheetContext, text),
       ),
     );
     if (!mounted || reminderText == null) return;
     await Clipboard.setData(ClipboardData(text: reminderText));
     if (!mounted) return;
+    if (target != null) {
+      _appendRecordEvent(
+        target,
+        RecordEvent(
+          type: RecordEventType.reminded,
+          at: DateTime.now(),
+          detail: '已复制一次提醒话术',
+        ),
+      );
+    }
     _showNoticeAfterFrame('话术已复制 · 去微信粘贴给 ${target?.who ?? '对方'} 吧');
+  }
+
+  void _appendRecordEvent(BorrowRecord record, RecordEvent event) {
+    final index = _records.indexWhere((item) => item.id == record.id);
+    if (index < 0) return;
+    final current = _records[index];
+    final updated = current.copyWith(
+      events: [...current.events, event],
+      updatedAt: event.at,
+    );
+    setState(() {
+      _records = [..._records]..[index] = updated;
+      if (_selectedRecord.id == updated.id) _selectedRecord = updated;
+      if (_recordDetailStack.isNotEmpty) {
+        final stackIndex = _recordDetailStack.lastIndexWhere(
+          (item) => item.id == updated.id,
+        );
+        if (stackIndex >= 0) {
+          _recordDetailStack[stackIndex] = updated;
+        }
+      }
+    });
+    _persistLedger();
   }
 
   @override
   Widget build(BuildContext context) {
-    return LedgerSurface(
-      child: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 300),
-        switchInCurve: const Cubic(.22, .72, .3, 1),
-        switchOutCurve: Curves.easeInOut,
-        transitionBuilder: (child, animation) {
-          final offset = Tween<Offset>(
-            begin: const Offset(.035, .015),
-            end: Offset.zero,
-          ).animate(animation);
-          return FadeTransition(
-            opacity: animation,
-            child: SlideTransition(position: offset, child: child),
-          );
-        },
-        child: _buildScreen(),
+    final canLeaveApp =
+        _screen == AppScreen.shell ||
+        _screen == AppScreen.splash ||
+        _screen == AppScreen.login;
+    return PopScope(
+      canPop: canLeaveApp,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) _handleSystemBack();
+      },
+      child: LedgerSurface(
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 300),
+          switchInCurve: const Cubic(.22, .72, .3, 1),
+          switchOutCurve: Curves.easeInOut,
+          transitionBuilder: (child, animation) {
+            final offset = Tween<Offset>(
+              begin: const Offset(.035, .015),
+              end: Offset.zero,
+            ).animate(animation);
+            return FadeTransition(
+              opacity: animation,
+              child: SlideTransition(position: offset, child: child),
+            );
+          },
+          child: _buildScreen(),
+        ),
       ),
     );
   }
 
   Widget _buildScreen() {
+    if (_bootstrapping) {
+      return const _BrandBootScreen(key: ValueKey('boot'));
+    }
     return switch (_screen) {
       AppScreen.splash => SplashPage(
         key: const ValueKey('splash'),
-        onLogin: () => setState(() => _screen = AppScreen.login),
+        onLogin: () {
+          _navigationStack.clear();
+          setState(() => _screen = AppScreen.login);
+        },
         onGuest: _enterGuestMode,
       ),
       AppScreen.login => LoginPage(
@@ -1245,29 +1428,26 @@ class _AppFlowState extends State<AppFlow> with WidgetsBindingObserver {
         onQuickAdd: _openQuick,
         onQuickAction: _openQuick,
         onFilterChanged: (filter) => setState(() => _homeFilter = filter),
-        onOpenAllRecords: () => setState(() {
-          _homeFilter = HomeFilter.all;
-          _screen = AppScreen.allRecords;
-        }),
-        onOpenRecord: (record) => _openRecordDetail(
-          record,
-          backScreen: AppScreen.shell,
-          backTab: MainTab.home,
-        ),
-        onOpenItem: (item) => setState(() {
-          _selectedItem = item;
-          _screen = AppScreen.itemDetail;
-        }),
-        onAddItem: () => setState(() {
-          _editingItem = null;
-          _screen = AppScreen.itemCreate;
-        }),
+        onOpenAllRecords: () {
+          setState(() => _homeFilter = HomeFilter.all);
+          _pushScreen(AppScreen.allRecords, tab: MainTab.home);
+        },
+        onOpenRecord: _openRecordDetail,
+        onOpenItem: (item) {
+          setState(() => _selectedItem = item);
+          _pushScreen(AppScreen.itemDetail, tab: MainTab.items);
+        },
+        onAddItem: () {
+          setState(() => _editingItem = null);
+          _pushScreen(AppScreen.itemCreate, tab: MainTab.items);
+        },
         onOpenReminder: _showReminder,
         notificationsEnabled: _notificationPermissionGranted,
         onNotificationsChanged: _setNotificationsEnabled,
         reminderLeadDays: _reminderLeadDays,
         onReminderLeadDaysChanged: _setReminderLeadDays,
         onOpenContacts: _openContacts,
+        onEditProfile: _openProfileEdit,
         onOpenPrivacyPolicy: () =>
             _openLegalDocument(LegalDocumentType.privacy),
         onOpenAgreement: () => _openLegalDocument(LegalDocumentType.agreement),
@@ -1276,17 +1456,18 @@ class _AppFlowState extends State<AppFlow> with WidgetsBindingObserver {
         onDarkModeChanged: widget.onDarkModeChanged,
       ),
       AppScreen.quick => QuickEntryPage(
-        key: ValueKey('quick-${_editingRecord?.id ?? _initialItemName ?? ''}'),
+        key: ValueKey(
+          'quick-${_editingRecord?.id ?? _templateRecord?.id ?? _initialItemName ?? ''}',
+        ),
         quadrant: _quadrant,
         contacts: _contacts,
         items: _items,
         records: _records,
         onQuadrantChanged: (value) => setState(() => _quadrant = value),
-        syncItems: _syncItems,
-        onSyncItemsChanged: (value) => setState(() => _syncItems = value),
         onCreateContact: _createContactFromQuick,
         initialItemName: _initialItemName,
         initialRecord: _editingRecord,
+        templateRecord: _templateRecord,
         onClose: _closeQuick,
         onSave: _saveEntry,
       ),
@@ -1294,51 +1475,44 @@ class _AppFlowState extends State<AppFlow> with WidgetsBindingObserver {
         key: ValueKey('item-detail-${_selectedItem.name}'),
         item: _selectedItem,
         records: _records,
-        onBack: () => setState(() {
-          _screen = AppScreen.shell;
-          _tab = MainTab.items;
-        }),
-        onOpenRecord: (record) => _openRecordDetail(
-          record,
-          backScreen: AppScreen.itemDetail,
-          backTab: MainTab.items,
-        ),
+        contacts: _contacts,
+        onBack: () => _goBack(fallbackTab: MainTab.items),
+        onOpenRecord: _openRecordDetail,
         onOpenReminder: _showReminder,
-        onEdit: () => setState(() {
-          _editingItem = _selectedItem;
-          _screen = AppScreen.itemCreate;
-        }),
+        onEdit: () {
+          setState(() => _editingItem = _selectedItem);
+          _pushScreen(AppScreen.itemCreate, tab: MainTab.items);
+        },
         onDelete: _deleteItem,
       ),
       AppScreen.itemCreate => ItemCreatePage(
         key: ValueKey('item-form-${_editingItem?.name ?? 'new'}'),
         item: _editingItem,
-        onBack: () => setState(() {
-          final wasEditing = _editingItem != null;
-          _editingItem = null;
-          _screen = wasEditing ? AppScreen.itemDetail : AppScreen.shell;
-          _tab = MainTab.items;
-        }),
+        onBack: () {
+          setState(() => _editingItem = null);
+          _goBack(fallbackTab: MainTab.items);
+        },
         onSave: _saveItemPage,
       ),
       AppScreen.recordDetail => RecordDetailPage(
         key: const ValueKey('record-detail'),
         record: _selectedRecord,
         allRecords: _records,
-        onOpenRecord: (record) => _openRecordDetail(
-          record,
-          backScreen: AppScreen.recordDetail,
-          backTab: _tab,
-        ),
-        onBack: () => setState(() {
+        counterpartAvatarPath: _avatarPathForContact(_selectedRecord.who),
+        onRepeat: () => _repeatRecord(_selectedRecord),
+        onExtend: (dueAt) => _extendRecord(_selectedRecord, dueAt),
+        onOpenRecord: _openRecordDetail,
+        onBack: () {
           if (_recordDetailStack.length > 1) {
-            _recordDetailStack.removeLast();
-            _selectedRecord = _recordDetailStack.last;
+            setState(() {
+              _recordDetailStack.removeLast();
+              _selectedRecord = _recordDetailStack.last;
+            });
           } else {
-            _screen = _recordDetailBackScreen;
-            _tab = _recordDetailBackTab;
+            _recordDetailStack.clear();
+            _goBack();
           }
-        }),
+        },
         onReminder: _showReminder,
         onSettle: (type) => _settleRecord(_selectedRecord, type),
         onUpdateReturnDetails: (imagePaths, note) =>
@@ -1350,16 +1524,9 @@ class _AppFlowState extends State<AppFlow> with WidgetsBindingObserver {
         key: const ValueKey('all-records'),
         records: _records,
         filter: _homeFilter,
-        onBack: () => setState(() {
-          _screen = AppScreen.shell;
-          _tab = MainTab.home;
-        }),
+        onBack: () => _goBack(fallbackTab: MainTab.home),
         onFilterChanged: (filter) => setState(() => _homeFilter = filter),
-        onOpenRecord: (record) => _openRecordDetail(
-          record,
-          backScreen: AppScreen.allRecords,
-          backTab: MainTab.home,
-        ),
+        onOpenRecord: _openRecordDetail,
       ),
       AppScreen.legalDocument => LegalDocumentPage(
         key: ValueKey('legal-${_legalDocumentType.name}'),
@@ -1370,54 +1537,93 @@ class _AppFlowState extends State<AppFlow> with WidgetsBindingObserver {
               : ProtocolKind.registration,
           refresh: refresh,
         ),
-        onBack: () => setState(() {
-          _screen = AppScreen.shell;
-          _tab = MainTab.mine;
-        }),
+        onBack: () => _goBack(fallbackTab: MainTab.mine),
       ),
       AppScreen.contacts => ContactsPage(
         key: const ValueKey('contacts'),
         contacts: _contacts,
         records: _records,
-        onBack: () => setState(() {
-          _screen = AppScreen.shell;
-          _tab = MainTab.mine;
-        }),
-        onAddContact: () => setState(() {
-          _screen = AppScreen.contactCreate;
-          _tab = MainTab.mine;
-        }),
-        onOpenContact: (contact) => setState(() {
-          _selectedContact = contact;
-          _screen = AppScreen.contactDetail;
-          _tab = MainTab.mine;
-        }),
+        onBack: () => _goBack(fallbackTab: MainTab.mine),
+        onAddContact: () =>
+            _pushScreen(AppScreen.contactCreate, tab: MainTab.mine),
+        onOpenContact: (contact) {
+          setState(() => _selectedContact = contact);
+          _pushScreen(AppScreen.contactDetail, tab: MainTab.mine);
+        },
       ),
       AppScreen.contactCreate => ContactCreatePage(
         key: const ValueKey('contact-create'),
         existingNames: _contacts.map((contact) => contact.name).toSet(),
-        onBack: () => setState(() {
-          _screen = AppScreen.contacts;
-          _tab = MainTab.mine;
-        }),
+        onBack: () => _goBack(fallbackTab: MainTab.mine),
         onSave: _saveContact,
       ),
       AppScreen.contactDetail => ContactDetailPage(
         key: ValueKey('contact-${_selectedContact.name}'),
         contact: _selectedContact,
         records: _records,
-        onBack: () => setState(() {
-          _screen = AppScreen.contacts;
-          _tab = MainTab.mine;
-        }),
-        onOpenRecord: (record) => _openRecordDetail(
-          record,
-          backScreen: AppScreen.contactDetail,
-          backTab: MainTab.mine,
-        ),
+        onBack: () => _goBack(fallbackTab: MainTab.mine),
+        onOpenRecord: _openRecordDetail,
         onAddMemo: (memo) => _addContactMemo(_selectedContact, memo),
       ),
+      AppScreen.profileEdit => ProfileEditPage(
+        displayName: _session.displayName,
+        avatarUrl: _session.avatarUrl,
+        phone: _session.phone,
+        onBack: () => _goBack(fallbackTab: MainTab.mine),
+        onSave: _saveProfile,
+      ),
     };
+  }
+}
+
+class _BrandBootScreen extends StatelessWidget {
+  const _BrandBootScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return LedgerScaffold(
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 78,
+              height: 78,
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: context.card,
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: context.line),
+                boxShadow: [
+                  BoxShadow(
+                    color: context.jade.withValues(alpha: .14),
+                    blurRadius: 30,
+                    offset: const Offset(0, 14),
+                  ),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(18),
+                child: Image.asset(
+                  'assets/branding/app_icon_runtime.png',
+                  fit: BoxFit.cover,
+                ),
+              ),
+            ),
+            const SizedBox(height: 22),
+            SizedBox(
+              width: 72,
+              child: LinearProgressIndicator(
+                minHeight: 2,
+                borderRadius: BorderRadius.circular(2),
+                color: context.jade,
+                backgroundColor: context.line2,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -1447,6 +1653,7 @@ class _MainShell extends StatelessWidget {
     required this.reminderLeadDays,
     required this.onReminderLeadDaysChanged,
     required this.onOpenContacts,
+    required this.onEditProfile,
     required this.onOpenPrivacyPolicy,
     required this.onOpenAgreement,
     required this.onLogout,
@@ -1477,6 +1684,7 @@ class _MainShell extends StatelessWidget {
   final int reminderLeadDays;
   final ValueChanged<int> onReminderLeadDaysChanged;
   final VoidCallback onOpenContacts;
+  final VoidCallback onEditProfile;
   final VoidCallback onOpenPrivacyPolicy;
   final VoidCallback onOpenAgreement;
   final VoidCallback onLogout;
@@ -1529,6 +1737,7 @@ class _MainShell extends StatelessWidget {
             reminderLeadDays: reminderLeadDays,
             onReminderLeadDaysChanged: onReminderLeadDaysChanged,
             onOpenContacts: onOpenContacts,
+            onEditProfile: onEditProfile,
             onOpenPrivacyPolicy: onOpenPrivacyPolicy,
             onOpenAgreement: onOpenAgreement,
             onLogout: onLogout,

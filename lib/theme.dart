@@ -107,7 +107,13 @@ abstract final class AppTextStyles {
       height: height,
       letterSpacing: letterSpacing,
       fontFamily: 'SF Mono',
-      fontFamilyFallback: const ['Menlo', 'monospace'],
+      fontFamilyFallback: const [
+        'Menlo',
+        'monospace',
+        'PingFang SC',
+        'Hiragino Sans GB',
+        'Noto Sans CJK SC',
+      ],
       fontFeatures: const [FontFeature.tabularFigures()],
     );
   }

@@ -103,6 +103,77 @@ void main() {
     expect(refreshed.tone, StatusTone.due);
   });
 
+  test(
+    'borrow duration uses calendar days and due date stays current all day',
+    () {
+      final record = BorrowRecord(
+        id: 'same-day-due',
+        direction: RecordDirection.out,
+        kind: AssetKind.item,
+        who: '林小满',
+        relation: '死党',
+        initial: '满',
+        avatarIndex: 0,
+        title: '相机',
+        meta: '借出 0 天',
+        amount: '¥100',
+        state: '待归还',
+        tone: StatusTone.info,
+        occurredAt: DateTime(2026, 12, 7, 18),
+        dueAt: DateTime(2026, 12, 7, 9),
+      );
+
+      final dueToday = LedgerLogic.refreshRecordStatus(
+        record,
+        now: DateTime(2026, 12, 7, 23, 59),
+      );
+      expect(dueToday.meta, '借出 0 天');
+      expect(dueToday.state, '今天到期');
+      expect(dueToday.tone, StatusTone.today);
+      expect(LedgerLogic.overdueDaysFor(record, now: DateTime(2026, 12, 7)), 0);
+      expect(
+        LedgerLogic.remainingDaysFor(record, now: DateTime(2026, 12, 7)),
+        0,
+      );
+
+      final nextDay = LedgerLogic.refreshRecordStatus(
+        record,
+        now: DateTime(2026, 12, 8, 0, 1),
+      );
+      expect(nextDay.meta, '借出 1 天');
+      expect(nextDay.state, '逾期 1 天');
+      expect(nextDay.tone, StatusTone.due);
+    },
+  );
+
+  test('a record due tomorrow still has one remaining day', () {
+    final record = BorrowRecord(
+      id: 'due-tomorrow',
+      direction: RecordDirection.out,
+      kind: AssetKind.money,
+      who: '老周',
+      relation: '同事',
+      initial: '周',
+      avatarIndex: 1,
+      title: '借款',
+      meta: '借出 0 天',
+      amount: '+¥500',
+      state: '待归还',
+      tone: StatusTone.info,
+      occurredAt: DateTime(2026, 12, 7, 9),
+      dueAt: DateTime(2026, 12, 8, 9),
+    );
+
+    final refreshed = LedgerLogic.refreshRecordStatus(
+      record,
+      now: DateTime(2026, 12, 7, 20),
+    );
+    expect(refreshed.state, '待归还');
+    expect(refreshed.tone, StatusTone.info);
+    expect(LedgerLogic.overdueDaysFor(record, now: DateTime(2026, 12, 7)), 0);
+    expect(LedgerLogic.remainingDaysFor(record, now: DateTime(2026, 12, 7)), 1);
+  });
+
   test('editing a record keeps its identity and recalculates money fields', () {
     final existing = SampleData.records[1];
     final edited = LedgerLogic.editRecord(
@@ -130,10 +201,35 @@ void main() {
   test('image paths survive record serialization', () {
     final record = SampleData.records.first.copyWith(
       imagePaths: const ['/tmp/item-a.jpg', '/tmp/item-b.jpg'],
+      lendImagePaths: const ['/tmp/item-a.jpg'],
+      returnImagePaths: const ['/tmp/item-b.jpg'],
+      events: [
+        RecordEvent(
+          type: RecordEventType.reminded,
+          at: DateTime(2026, 12, 7, 9, 30),
+          detail: '已复制提醒话术',
+        ),
+      ],
     );
     final restored = BorrowRecord.fromJson(record.toJson());
 
     expect(restored.imagePaths, const ['/tmp/item-a.jpg', '/tmp/item-b.jpg']);
+    expect(restored.lendImagePaths, const ['/tmp/item-a.jpg']);
+    expect(restored.returnImagePaths, const ['/tmp/item-b.jpg']);
+    expect(restored.events.single.type, RecordEventType.reminded);
+    expect(restored.events.single.detail, '已复制提醒话术');
+  });
+
+  test('extending a due date appends a timeline event', () {
+    final extended = LedgerLogic.extendDueDate(
+      SampleData.records.first,
+      DateTime(2027, 1, 31, 9),
+      dateLabel: '2027-01-31',
+    );
+
+    expect(extended.dueAt, DateTime(2027, 1, 31, 9));
+    expect(extended.events.last.type, RecordEventType.extended);
+    expect(extended.events.last.detail, '续借至 2027-01-31');
   });
 
   test('settlement syncs an item back to the library', () {

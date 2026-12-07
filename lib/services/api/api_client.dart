@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:http/http.dart' as http;
+
+import 'api_http_client.dart';
 import 'api_settings.dart';
 
 class ApiException implements Exception {
@@ -17,11 +19,11 @@ class ApiException implements Exception {
 }
 
 class ApiClient {
-  ApiClient({HttpClient? httpClient, String? baseUrl})
-    : _http = httpClient ?? HttpClient(),
+  ApiClient({http.Client? httpClient, String? baseUrl})
+    : _http = httpClient ?? createApiHttpClient(),
       baseUrl = baseUrl ?? ApiSettings.baseUrl;
 
-  final HttpClient _http;
+  final http.Client _http;
   final String baseUrl;
   String? token;
 
@@ -91,21 +93,19 @@ class ApiClient {
                       if (entry.value != null) entry.key: '${entry.value}',
                   },
           );
-      final request = await _http.openUrl(method, uri).timeout(timeout);
-      request.headers.set(HttpHeaders.acceptHeader, 'application/json');
+      final request = http.Request(method, uri)
+        ..headers['Accept'] = 'application/json';
       if (body != null) {
-        request.headers.contentType = ContentType(
-          'application',
-          'json',
-          charset: 'utf-8',
-        );
+        request.headers['Content-Type'] = 'application/json; charset=utf-8';
+        request.bodyBytes = utf8.encode(jsonEncode(body));
       }
       if (authenticated && token != null && token!.isNotEmpty) {
-        request.headers.set(HttpHeaders.authorizationHeader, token!);
+        request.headers['Authorization'] = token!;
       }
-      if (body != null) request.write(jsonEncode(body));
-      final response = await request.close().timeout(timeout);
-      final text = await utf8.decodeStream(response).timeout(timeout);
+      final streamed = await _http.send(request).timeout(timeout);
+      final response = await http.Response.fromStream(streamed)
+          .timeout(timeout);
+      final text = utf8.decode(response.bodyBytes);
       dynamic decoded;
       try {
         decoded = text.isEmpty ? <String, Object?>{} : jsonDecode(text);
@@ -141,7 +141,7 @@ class ApiClient {
       rethrow;
     } on TimeoutException {
       throw const ApiException('连接超时，请检查网络后重试', reachable: false);
-    } on SocketException {
+    } on http.ClientException {
       throw const ApiException('无法连接服务器，请检查网络或 API 地址', reachable: false);
     } on FormatException {
       throw const ApiException('API 地址格式不正确', reachable: false);
@@ -154,14 +154,13 @@ class ApiClient {
     required String contentType,
   }) async {
     try {
-      final request = await _http.putUrl(url);
-      request.headers.contentType = ContentType.parse(contentType);
-      request.contentLength = bytes.length;
-      request.add(bytes);
-      final response = await request.close().timeout(
-        const Duration(seconds: 60),
-      );
-      await response.drain<void>();
+      final request = http.Request('PUT', url)
+        ..headers['Content-Type'] = contentType
+        ..bodyBytes = bytes;
+      final response = await _http
+          .send(request)
+          .timeout(const Duration(seconds: 60));
+      await response.stream.drain<void>().timeout(const Duration(seconds: 60));
       if (response.statusCode < 200 || response.statusCode >= 300) {
         throw ApiException(
           '上传失败（HTTP ${response.statusCode}）',
@@ -172,7 +171,7 @@ class ApiClient {
       rethrow;
     } on TimeoutException {
       throw const ApiException('上传超时，请稍后重试', reachable: false);
-    } on SocketException {
+    } on http.ClientException {
       throw const ApiException('上传失败，请检查网络', reachable: false);
     }
   }

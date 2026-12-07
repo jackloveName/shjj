@@ -16,6 +16,9 @@ class RecordDetailPage extends StatefulWidget {
     super.key,
     required this.record,
     required this.allRecords,
+    required this.counterpartAvatarPath,
+    this.onRepeat,
+    this.onExtend,
     required this.onOpenRecord,
     required this.onBack,
     required this.onReminder,
@@ -27,6 +30,9 @@ class RecordDetailPage extends StatefulWidget {
 
   final BorrowRecord record;
   final List<BorrowRecord> allRecords;
+  final String? counterpartAvatarPath;
+  final VoidCallback? onRepeat;
+  final ValueChanged<DateTime>? onExtend;
   final ValueChanged<BorrowRecord> onOpenRecord;
   final VoidCallback onBack;
   final VoidCallback onReminder;
@@ -56,22 +62,15 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
       AssetKind.human => '人情',
     };
     final occurredAt = LedgerLogic.effectiveOccurredAt(record);
-    final counterpartSummary = LedgerLogic.contactSummary(
-      contactName: record.who,
-      records: widget.allRecords,
-    );
-    final counterpartRecords = widget.allRecords
-        .where((item) => item.who == record.who)
-        .toList();
-    final relatedRecords = widget.allRecords
-        .where(
-          (item) =>
-              item.id != record.id &&
-              (item.who == record.who ||
-                  (record.itemId != null && item.itemId == record.itemId)),
-        )
-        .take(3)
-        .toList();
+    final pastRecords =
+        widget.allRecords
+            .where((item) => item.id != record.id && item.who == record.who)
+            .toList()
+          ..sort(
+            (left, right) =>
+                LedgerLogic.effectiveOccurredAt(right)
+                    .compareTo(LedgerLogic.effectiveOccurredAt(left)),
+          );
     final primaryLabel = settled
         ? '复制摘要'
         : record.direction == RecordDirection.borrowed
@@ -84,6 +83,13 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
         : record.direction == RecordDirection.borrowed
         ? _confirmReturn
         : widget.onReminder;
+    final primaryIcon = settled
+        ? Icons.content_copy_rounded
+        : record.direction == RecordDirection.borrowed
+        ? Icons.task_alt_rounded
+        : Icons.notifications_active_outlined;
+    final photos = _photosFor(record);
+    final timelineEvents = _timelineEventsFor(record);
     return LedgerScaffold(
       resizeToAvoidBottomInset: false,
       body: SafeArea(
@@ -99,6 +105,7 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
                     DetailHeader(title: '记录详情', onBack: widget.onBack),
                     _RecordHero(
                       record: record,
+                      counterpartAvatarPath: widget.counterpartAvatarPath,
                       settled: settled,
                       direction: direction,
                       kind: kind,
@@ -112,26 +119,40 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
                       )
                     else
                       _BorrowingRuler(record: record, onReturn: _confirmReturn),
-                    const BrandSectionHeader(title: '一笺关系'),
-                    _RecordContextCard(
-                      record: record,
-                      recordCount: counterpartRecords.length,
-                      openCount: counterpartRecords
-                          .where((item) => item.isOpen)
-                          .length,
-                      summary: counterpartSummary,
+                    BrandSectionHeader(
+                      title: '操作时间轴',
+                      trailing: '${timelineEvents.length} 个节点',
                     ),
-                    if (record.imagePaths.isNotEmpty) ...[
-                      const BrandSectionHeader(title: '留存影像'),
-                      LedgerPhotoGrid(paths: record.imagePaths),
-                    ],
-                    if (relatedRecords.isNotEmpty) ...[
-                      const BrandSectionHeader(title: '同页往来'),
-                      ...relatedRecords.map(
-                        (related) => RecordRow(
-                          record: related,
-                          onTap: () => widget.onOpenRecord(related),
+                    _RecordTimeline(events: timelineEvents),
+                    const BrandSectionHeader(title: '本页明细'),
+                    _RecordBreakdown(record: record),
+                    BrandSectionHeader(
+                      title: '以往往来',
+                      trailing: pastRecords.isEmpty
+                          ? null
+                          : '${pastRecords.length} 笔',
+                    ),
+                    if (pastRecords.isEmpty)
+                      const _EmptyPastRecords()
+                    else
+                      ...pastRecords.map(
+                        (past) => _PastRecordRow(
+                          record: past,
+                          onTap: () => widget.onOpenRecord(past),
                         ),
+                      ),
+                    if (photos.lend.isNotEmpty ||
+                        photos.returned.isNotEmpty) ...[
+                      BrandSectionHeader(
+                        title: '借还照片',
+                        trailing:
+                            photos.lend.isNotEmpty && photos.returned.isNotEmpty
+                            ? '前后对比'
+                            : null,
+                      ),
+                      _PhotoComparison(
+                        lendPaths: photos.lend,
+                        returnPaths: photos.returned,
                       ),
                     ],
                     const BrandSignoff(),
@@ -155,7 +176,8 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
                     Expanded(
                       child: PrimaryButton(
                         label: primaryLabel,
-                        height: 48,
+                        icon: primaryIcon,
+                        height: 50,
                         onTap: primaryAction,
                       ),
                     ),
@@ -179,6 +201,106 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
     return '${value.year}-${_shortDate(value)}';
   }
 
+  ({List<String> lend, List<String> returned}) _photosFor(BorrowRecord record) {
+    if (record.kind != AssetKind.item) {
+      return (lend: const [], returned: const []);
+    }
+    var lend = record.lendImagePaths.take(9).toList();
+    var returned = record.returnImagePaths.take(9).toList();
+    if (lend.isEmpty &&
+        record.returnImagePaths.isEmpty &&
+        record.imagePaths.isNotEmpty &&
+        record.isOpen) {
+      lend = record.imagePaths.take(9).toList();
+    }
+    if (lend.isEmpty &&
+        returned.isEmpty &&
+        record.imagePaths.isNotEmpty &&
+        !record.isOpen) {
+      returned = record.imagePaths.take(9).toList();
+    }
+    final itemKey = _itemKey(record);
+    if (itemKey.isEmpty) return (lend: lend, returned: returned);
+    final related =
+        widget.allRecords.where((item) {
+          return item.id != record.id &&
+              item.kind == AssetKind.item &&
+              _itemKey(item) == itemKey;
+        }).toList()..sort(
+          (left, right) =>
+              LedgerLogic.effectiveOccurredAt(right)
+                  .compareTo(LedgerLogic.effectiveOccurredAt(left)),
+        );
+    if (lend.isEmpty) {
+      for (final item in related) {
+        final candidate = item.lendImagePaths.isNotEmpty
+            ? item.lendImagePaths
+            : item.isOpen
+            ? item.imagePaths
+            : const <String>[];
+        if (candidate.isNotEmpty) {
+          lend = candidate.take(9).toList();
+          break;
+        }
+      }
+    }
+    if (returned.isEmpty) {
+      for (final item in related.where((item) => !item.isOpen)) {
+        final candidate = item.returnImagePaths.isNotEmpty
+            ? item.returnImagePaths
+            : item.imagePaths;
+        if (candidate.isNotEmpty) {
+          returned = candidate.take(9).toList();
+          break;
+        }
+      }
+    }
+    return (lend: lend, returned: returned);
+  }
+
+  String _itemKey(BorrowRecord record) {
+    final itemId = record.itemId?.trim() ?? '';
+    if (itemId.isNotEmpty) return itemId;
+    return record.title.replaceAll(RegExp(r'[《》]'), '').trim();
+  }
+
+  List<RecordEvent> _timelineEventsFor(BorrowRecord record) {
+    final events = [...record.events];
+    if (!events.any((event) => event.type == RecordEventType.created)) {
+      final occurredAt = LedgerLogic.effectiveOccurredAt(record);
+      events.add(
+        RecordEvent(
+          type: RecordEventType.created,
+          at: record.occurredAt ?? occurredAt,
+          detail:
+              '${record.direction == RecordDirection.out
+                  ? '借出'
+                  : record.direction == RecordDirection.borrowed
+                  ? '借入'
+                  : '记录'}${record.kind == AssetKind.item ? record.title : '这笔往来'}',
+        ),
+      );
+    }
+    if (!record.isOpen &&
+        !events.any(
+          (event) =>
+              event.type == RecordEventType.returned ||
+              event.type == RecordEventType.gifted,
+        )) {
+      events.add(
+        RecordEvent(
+          type: record.state == '已转赠' || record.state == '已免除'
+              ? RecordEventType.gifted
+              : RecordEventType.returned,
+          at: record.updatedAt ?? LedgerLogic.effectiveOccurredAt(record),
+          detail: record.state,
+        ),
+      );
+    }
+    events.sort((left, right) => left.at.compareTo(right.at));
+    return events;
+  }
+
   Future<void> _copySummary() async {
     final record = widget.record;
     final text = '${record.title} · ${record.who} · ${record.state}';
@@ -188,29 +310,14 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
 
   Future<bool> _confirmReturn() async {
     final record = widget.record;
-    final confirmed =
-        await showDialog<bool>(
-          context: context,
-          builder: (dialogContext) => AlertDialog(
-            title: const Text('确认已经归还？'),
-            content: Text(
-              record.kind == AssetKind.item
-                  ? '确认后，「${record.title}」会标记为已归还，并同步更新物品状态。'
-                  : '确认后，这笔往来会标记为已结清。',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext, false),
-                child: const Text('取消'),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext, true),
-                child: const Text('确认归还'),
-              ),
-            ],
-          ),
-        ) ??
-        false;
+    final confirmed = await showLedgerConfirmationDialog(
+      context,
+      title: '确认已经归还？',
+      message: record.kind == AssetKind.item
+          ? '确认后，「${record.title}」会标记为已归还，并同步更新物品状态。'
+          : '确认后，这笔往来会标记为已结清。',
+      confirmLabel: '确认归还',
+    );
     if (!confirmed || !mounted) return false;
     widget.onSettle(SettlementType.returned);
     await _editReturnDetails();
@@ -276,6 +383,17 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
                   title: '转赠/免除',
                   onTap: () => Navigator.pop(sheetContext, 'gifted'),
                 ),
+                if (record.isOpen)
+                  _SettlementOption(
+                    icon: Icons.event_repeat_rounded,
+                    title: '续借日期',
+                    onTap: () => Navigator.pop(sheetContext, 'extend'),
+                  ),
+                _SettlementOption(
+                  icon: Icons.repeat_rounded,
+                  title: '再记一次',
+                  onTap: () => Navigator.pop(sheetContext, 'repeat'),
+                ),
                 const SizedBox(height: 8),
                 Divider(height: 1, color: context.line2),
                 _SettlementOption(
@@ -296,30 +414,26 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
       ),
     );
     if (!mounted || action == null) return;
+    if (action == 'repeat') {
+      widget.onRepeat?.call();
+      return;
+    }
+    if (action == 'extend') {
+      await _extendDueDate();
+      return;
+    }
     if (action == 'edit') {
       widget.onEdit();
       return;
     }
     if (action == 'delete') {
-      final confirmed =
-          await showDialog<bool>(
-            context: context,
-            builder: (dialogContext) => AlertDialog(
-              title: const Text('删除这条记录？'),
-              content: const Text('删除后会同步更新往来余额与物品状态，你仍可在提示条中撤销。'),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogContext, false),
-                  child: const Text('取消'),
-                ),
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogContext, true),
-                  child: const Text('删除'),
-                ),
-              ],
-            ),
-          ) ??
-          false;
+      final confirmed = await showLedgerConfirmationDialog(
+        context,
+        title: '删除这条记录？',
+        message: '删除后会同步更新往来余额与物品状态，你仍可在提示条中撤销。',
+        confirmLabel: '删除',
+        danger: true,
+      );
       if (confirmed && mounted) widget.onDelete();
       return;
     }
@@ -333,6 +447,26 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
       case 'gifted':
         widget.onSettle(SettlementType.gifted);
     }
+  }
+
+  Future<void> _extendDueDate() async {
+    final now = DateTime.now();
+    final nextDue = widget.record.dueAt ?? now.add(const Duration(days: 7));
+    final selected = await showModalBottomSheet<DateTime>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: context.card,
+      builder: (sheetContext) => LedgerDatePickerSheet(
+        title: '选择续借日期',
+        initialDate: nextDue.isBefore(now) ? now : nextDue,
+        firstDate: DateTime(now.year, now.month, now.day),
+        lastDate: now.add(const Duration(days: 3650)),
+      ),
+    );
+    if (selected == null || !mounted) return;
+    widget.onExtend?.call(
+      DateTime(selected.year, selected.month, selected.day, 9),
+    );
   }
 }
 
@@ -367,7 +501,10 @@ class _ReturnDetailsSheetState extends State<_ReturnDetailsSheet> {
     super.initState();
     _noteController = TextEditingController(text: widget.record.note);
     _imageService = ImageAttachmentService();
-    _imagePaths = List.of(widget.record.imagePaths.take(_maxImages));
+    final initialImages = widget.record.returnImagePaths.isNotEmpty
+        ? widget.record.returnImagePaths
+        : const <String>[];
+    _imagePaths = List.of(initialImages.take(_maxImages));
   }
 
   @override
@@ -806,9 +943,41 @@ class _SettledDate extends StatelessWidget {
   }
 }
 
+class _CircularContactAvatar extends StatelessWidget {
+  const _CircularContactAvatar({
+    super.key,
+    required this.record,
+    required this.avatarPath,
+    required this.size,
+  });
+
+  final BorrowRecord record;
+  final String? avatarPath;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final remote =
+        avatarPath != null &&
+        (avatarPath!.startsWith('http://') ||
+            avatarPath!.startsWith('https://'));
+    return AvatarBadge(
+      label: record.initial,
+      paletteIndex: record.avatarIndex,
+      size: size,
+      radius: size / 2,
+      fontSize: size * .38,
+      imagePath: remote ? null : avatarPath,
+      imageUrl: remote ? avatarPath : null,
+      fallbackIcon: Icons.person_outline_rounded,
+    );
+  }
+}
+
 class _RecordHero extends StatelessWidget {
   const _RecordHero({
     required this.record,
+    required this.counterpartAvatarPath,
     required this.settled,
     required this.direction,
     required this.kind,
@@ -816,6 +985,7 @@ class _RecordHero extends StatelessWidget {
   });
 
   final BorrowRecord record;
+  final String? counterpartAvatarPath;
   final bool settled;
   final String direction;
   final String kind;
@@ -916,12 +1086,11 @@ class _RecordHero extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    AvatarBadge(
-                      label: record.initial,
-                      paletteIndex: record.avatarIndex,
-                      size: 38,
-                      radius: 12,
-                      fontSize: 14,
+                    _CircularContactAvatar(
+                      key: const ValueKey('record-hero-avatar'),
+                      record: record,
+                      avatarPath: counterpartAvatarPath,
+                      size: 50,
                     ),
                     const SizedBox(width: 10),
                     RelationStamp(relation: record.relation),
@@ -973,191 +1142,414 @@ class _RecordHero extends StatelessWidget {
   }
 }
 
-class _CounterpartyCard extends StatelessWidget {
-  const _CounterpartyCard({
-    required this.record,
-    required this.recordCount,
-    required this.openCount,
-    required this.summary,
-    this.embedded = false,
-  });
+class _RecordTimeline extends StatelessWidget {
+  const _RecordTimeline({required this.events});
 
-  final BorrowRecord record;
-  final int recordCount;
-  final int openCount;
-  final ContactLedgerSummary summary;
-  final bool embedded;
+  final List<RecordEvent> events;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: embedded
-          ? const EdgeInsets.symmetric(vertical: 12)
-          : const EdgeInsets.fromLTRB(14, 13, 14, 12),
-      decoration: embedded
-          ? null
-          : BoxDecoration(
-              color: context.card,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: context.line),
-            ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              AvatarBadge(
-                label: record.initial,
-                paletteIndex: record.avatarIndex,
-                size: 39,
-                radius: 12,
-                fontSize: 14,
-              ),
-              const SizedBox(width: 10),
-              RelationStamp(relation: record.relation),
-              const SizedBox(width: 7),
-              Expanded(
-                child: Text(
-                  record.who,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTextStyles.sans(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: context.ink,
-                  ),
-                ),
-              ),
-              Text(
-                '共 $recordCount 次往来',
-                style: AppTextStyles.sans(fontSize: 9.5, color: context.ink4),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Divider(height: 1, color: context.line2),
-          const SizedBox(height: 9),
-          Wrap(
-            spacing: 8,
-            runSpacing: 7,
-            children: [
-              _RelationPill(label: '未结', value: '$openCount 笔'),
-              if (summary.openItemCount > 0)
-                _RelationPill(
-                  label: '物品在外',
-                  value: '${summary.openItemCount} 件',
-                ),
-              if (summary.lentCents > 0)
-                _RelationPill(
-                  label: '待收',
-                  value: '¥${LedgerLogic.formatCents(summary.lentCents)}',
-                ),
-              if (summary.borrowedCents > 0)
-                _RelationPill(
-                  label: '待还',
-                  value: '¥${LedgerLogic.formatCents(summary.borrowedCents)}',
-                ),
-              if (openCount == 0)
-                const _RelationPill(label: '往来', value: '已两清'),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _RelationPill extends StatelessWidget {
-  const _RelationPill({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-      decoration: BoxDecoration(
-        color: context.card2,
-        borderRadius: BorderRadius.circular(9),
-        border: Border.all(color: context.line2),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            label,
-            style: AppTextStyles.sans(fontSize: 8.5, color: context.ink4),
-          ),
-          const SizedBox(width: 5),
-          Text(
-            value,
-            style: AppTextStyles.mono(
-              fontSize: 10,
-              fontWeight: FontWeight.w600,
-              color: context.ink2,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _RecordContextCard extends StatelessWidget {
-  const _RecordContextCard({
-    required this.record,
-    required this.recordCount,
-    required this.openCount,
-    required this.summary,
-  });
-
-  final BorrowRecord record;
-  final int recordCount;
-  final int openCount;
-  final ContactLedgerSummary summary;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14),
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(13, 12, 13, 12),
       decoration: BoxDecoration(
         color: context.card,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(17),
         border: Border.all(color: context.line),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _CounterpartyCard(
-            record: record,
-            recordCount: recordCount,
-            openCount: openCount,
-            summary: summary,
-            embedded: true,
+          for (var index = 0; index < events.length; index++)
+            _TimelineEventTile(
+              event: events[index],
+              last: index == events.length - 1,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TimelineEventTile extends StatelessWidget {
+  const _TimelineEventTile({required this.event, required this.last});
+
+  final RecordEvent event;
+  final bool last;
+
+  @override
+  Widget build(BuildContext context) {
+    final (icon, color, label) = switch (event.type) {
+      RecordEventType.created => (
+        Icons.add_circle_outline_rounded,
+        context.jade,
+        '建立往来',
+      ),
+      RecordEventType.reminded => (
+        Icons.notifications_active_outlined,
+        context.gamboge,
+        '发送提醒',
+      ),
+      RecordEventType.edited => (
+        Icons.edit_note_rounded,
+        context.indigo,
+        '更新记录',
+      ),
+      RecordEventType.extended => (
+        Icons.event_repeat_rounded,
+        context.indigo,
+        '续借',
+      ),
+      RecordEventType.partialReturn => (
+        Icons.payments_outlined,
+        context.jade,
+        '部分归还',
+      ),
+      RecordEventType.returned => (
+        Icons.task_alt_rounded,
+        context.jade,
+        '完成归还',
+      ),
+      RecordEventType.gifted => (
+        Icons.card_giftcard_rounded,
+        context.cinnabar,
+        '转赠或免除',
+      ),
+    };
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            width: 28,
+            child: Column(
+              children: [
+                Container(
+                  width: 25,
+                  height: 25,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: .1),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(icon, size: 13, color: color),
+                ),
+                if (!last)
+                  Expanded(
+                    child: Container(
+                      width: 1,
+                      margin: const EdgeInsets.symmetric(vertical: 4),
+                      color: context.line2,
+                    ),
+                  ),
+              ],
+            ),
           ),
-          Divider(height: 1, color: context.line2),
-          Padding(
-            padding: const EdgeInsets.only(top: 10),
-            child: Text(
-              '本页明细',
-              style: AppTextStyles.serif(
-                fontSize: 11.5,
-                color: context.ink3,
-                letterSpacing: .05,
+          const SizedBox(width: 9),
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(bottom: last ? 0 : 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        label,
+                        style: AppTextStyles.sans(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: context.ink2,
+                        ),
+                      ),
+                      const Spacer(),
+                      Text(
+                        _eventTime(event.at),
+                        style: AppTextStyles.mono(
+                          fontSize: 9,
+                          color: context.ink4,
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (event.detail.trim().isNotEmpty) ...[
+                    const SizedBox(height: 3),
+                    Text(
+                      event.detail,
+                      style: AppTextStyles.sans(
+                        fontSize: 10.5,
+                        color: context.ink3,
+                        height: 1.55,
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
           ),
-          _RecordBreakdown(record: record, embedded: true),
         ],
+      ),
+    );
+  }
+
+  String _eventTime(DateTime value) {
+    final month = value.month.toString().padLeft(2, '0');
+    final day = value.day.toString().padLeft(2, '0');
+    final hour = value.hour.toString().padLeft(2, '0');
+    final minute = value.minute.toString().padLeft(2, '0');
+    return '$month-$day $hour:$minute';
+  }
+}
+
+class _PhotoComparison extends StatelessWidget {
+  const _PhotoComparison({required this.lendPaths, required this.returnPaths});
+
+  final List<String> lendPaths;
+  final List<String> returnPaths;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: context.card,
+        borderRadius: BorderRadius.circular(17),
+        border: Border.all(color: context.line),
+      ),
+      child: Column(
+        children: [
+          if (lendPaths.isNotEmpty)
+            _PhotoGroup(
+              key: const ValueKey('lend-photo-group'),
+              label: '借出时',
+              icon: Icons.north_east_rounded,
+              paths: lendPaths,
+              accent: context.jade,
+            ),
+          if (lendPaths.isNotEmpty && returnPaths.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Divider(height: 1, color: context.line2),
+            ),
+          if (returnPaths.isNotEmpty)
+            _PhotoGroup(
+              key: const ValueKey('return-photo-group'),
+              label: '归还时',
+              icon: Icons.south_west_rounded,
+              paths: returnPaths,
+              accent: context.gamboge,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PhotoGroup extends StatelessWidget {
+  const _PhotoGroup({
+    super.key,
+    required this.label,
+    required this.icon,
+    required this.paths,
+    required this.accent,
+  });
+
+  final String label;
+  final IconData icon;
+  final List<String> paths;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Container(
+              width: 24,
+              height: 24,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: accent.withValues(alpha: .1),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, size: 13, color: accent),
+            ),
+            const SizedBox(width: 7),
+            Text(
+              label,
+              style: AppTextStyles.sans(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: context.ink2,
+              ),
+            ),
+            const Spacer(),
+            Text(
+              '${paths.length} 张',
+              style: AppTextStyles.mono(fontSize: 9.5, color: context.ink4),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        LedgerPhotoStrip(paths: paths, height: 104, tileWidth: 104),
+      ],
+    );
+  }
+}
+
+class _EmptyPastRecords extends StatelessWidget {
+  const _EmptyPastRecords();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 16),
+      decoration: BoxDecoration(
+        color: context.card,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: context.line2),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.history_rounded,
+            size: 18,
+            color: context.jade.withValues(alpha: .55),
+          ),
+          const SizedBox(width: 9),
+          Text(
+            '这是你们的第一笔往来',
+            style: AppTextStyles.sans(fontSize: 11.5, color: context.ink3),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PastRecordRow extends StatelessWidget {
+  const _PastRecordRow({required this.record, required this.onTap});
+
+  final BorrowRecord record;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final outgoing = record.direction == RecordDirection.out;
+    final accent = outgoing ? context.jade : context.gamboge;
+    final occurredAt = LedgerLogic.effectiveOccurredAt(record);
+    final date =
+        '${occurredAt.month.toString().padLeft(2, '0')}-${occurredAt.day.toString().padLeft(2, '0')}';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        key: ValueKey('record-past-${record.id}'),
+        color: context.card,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: context.line),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(11, 10, 11, 10),
+            child: Row(
+              children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: .1),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    outgoing
+                        ? Icons.north_east_rounded
+                        : Icons.south_west_rounded,
+                    size: 18,
+                    color: accent,
+                  ),
+                ),
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Text(
+                            outgoing ? '我借出' : '我借入',
+                            style: AppTextStyles.sans(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                              color: accent,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            date,
+                            style: AppTextStyles.mono(
+                              fontSize: 9.5,
+                              color: context.ink4,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        record.title.isEmpty ? '借款' : record.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.sans(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: context.ink,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      StatusStamp(label: record.state, tone: record.tone),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    if (record.amount.trim().isNotEmpty)
+                      Text(
+                        record.amount,
+                        style: AppTextStyles.mono(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: accent,
+                        ),
+                      ),
+                    const SizedBox(height: 4),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 17,
+                      color: context.ink4,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
 }
 
 class _RecordBreakdown extends StatelessWidget {
-  const _RecordBreakdown({required this.record, this.embedded = false});
+  const _RecordBreakdown({required this.record});
 
   final BorrowRecord record;
-  final bool embedded;
 
   @override
   Widget build(BuildContext context) {
@@ -1186,16 +1578,12 @@ class _RecordBreakdown extends StatelessWidget {
     ]);
 
     return Container(
-      padding: embedded
-          ? const EdgeInsets.only(top: 2, bottom: 10)
-          : const EdgeInsets.symmetric(horizontal: 14),
-      decoration: embedded
-          ? null
-          : BoxDecoration(
-              color: context.card,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: context.line),
-            ),
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      decoration: BoxDecoration(
+        color: context.card,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: context.line),
+      ),
       child: Column(
         children: List.generate(rows.length, (index) {
           final row = rows[index];
@@ -1301,18 +1689,9 @@ class _BorrowingRuler extends StatelessWidget {
     final now = DateTime.now();
     final occurredAt = LedgerLogic.effectiveOccurredAt(record);
     final dueAt = record.dueAt;
-    final elapsedDays = now.difference(occurredAt).inDays.clamp(0, 999);
-    final overdueDays = dueAt == null
-        ? 0
-        : now
-                  .difference(
-                    DateTime(dueAt.year, dueAt.month, dueAt.day, 23, 59),
-                  )
-                  .inDays +
-              1;
-    final remainingDays = dueAt == null
-        ? 0
-        : dueAt.difference(DateTime(now.year, now.month, now.day)).inDays;
+    final elapsedDays = LedgerLogic.elapsedDaysFor(record);
+    final overdueDays = LedgerLogic.overdueDaysFor(record);
+    final remainingDays = LedgerLogic.remainingDaysFor(record);
     final progressLabel = switch ((record.direction, record.kind)) {
       (RecordDirection.out, AssetKind.item) => '拾回进度',
       (RecordDirection.borrowed, AssetKind.item) => '归还进度',
@@ -1430,15 +1809,29 @@ class _BorrowingRuler extends StatelessWidget {
                 onPressed: onReturn,
                 style: TextButton.styleFrom(
                   foregroundColor: context.jade,
-                  minimumSize: const Size(0, 36),
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  backgroundColor: context.jadeSoft,
+                  minimumSize: const Size(0, 38),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: BorderSide(
+                      color: context.jade.withValues(alpha: .18),
+                    ),
+                  ),
                   textStyle: AppTextStyles.sans(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                child: const Text('标记已归还'),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.task_alt_rounded, size: 15),
+                    SizedBox(width: 5),
+                    Text('标记已归还'),
+                  ],
+                ),
               ),
             ],
           ),
@@ -1818,6 +2211,7 @@ class MinePage extends StatelessWidget {
     required this.reminderLeadDays,
     required this.onReminderLeadDaysChanged,
     required this.onOpenContacts,
+    required this.onEditProfile,
     required this.onOpenPrivacyPolicy,
     required this.onOpenAgreement,
     required this.onLogout,
@@ -1836,6 +2230,7 @@ class MinePage extends StatelessWidget {
   final int reminderLeadDays;
   final ValueChanged<int> onReminderLeadDaysChanged;
   final VoidCallback onOpenContacts;
+  final VoidCallback onEditProfile;
   final VoidCallback onOpenPrivacyPolicy;
   final VoidCallback onOpenAgreement;
   final VoidCallback onLogout;
@@ -1856,6 +2251,7 @@ class MinePage extends StatelessWidget {
               displayName: displayName,
               avatarUrl: avatarUrl,
               loggedIn: loggedIn,
+              onEditProfile: onEditProfile,
             ),
             SectionHeader(title: '本月小结', trailing: '${DateTime.now().month} 月'),
             _MonthSummaryCard(records: records),
@@ -2318,18 +2714,287 @@ class _DangerSettingsRow extends StatelessWidget {
   }
 }
 
+class ProfileEditPage extends StatefulWidget {
+  const ProfileEditPage({
+    super.key,
+    required this.displayName,
+    required this.avatarUrl,
+    required this.phone,
+    required this.onBack,
+    required this.onSave,
+  });
+
+  final String displayName;
+  final String? avatarUrl;
+  final String phone;
+  final VoidCallback onBack;
+  final Future<void> Function(String nickName, String? avatarPath) onSave;
+
+  @override
+  State<ProfileEditPage> createState() => _ProfileEditPageState();
+}
+
+class _ProfileEditPageState extends State<ProfileEditPage> {
+  late final TextEditingController _nameController;
+  late final ImageAttachmentService _imageService;
+  String? _avatarPath;
+  String? _pickedPath;
+  bool _saving = false;
+  bool _saved = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameController = TextEditingController(text: widget.displayName);
+    _imageService = ImageAttachmentService();
+    _avatarPath = widget.avatarUrl;
+  }
+
+  @override
+  void dispose() {
+    if (!_saved && _pickedPath != null) {
+      File(_pickedPath!).delete().then<void>((_) {}, onError: (_, _) {});
+    }
+    _nameController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final name = _nameController.text.trim();
+    final localAvatar = _avatarPath != null && !_isRemotePath(_avatarPath!)
+        ? _avatarPath
+        : null;
+    return LedgerScaffold(
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    DetailHeader(title: '编辑个人资料', onBack: widget.onBack),
+                    const SizedBox(height: 18),
+                    Center(
+                      child: Semantics(
+                        button: true,
+                        label: '更换头像',
+                        child: InkWell(
+                          key: const ValueKey('profile-avatar-upload'),
+                          onTap: _pickAvatar,
+                          borderRadius: BorderRadius.circular(34),
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              AvatarBadge(
+                                label: name.isEmpty
+                                    ? '拾'
+                                    : name.substring(0, 1),
+                                paletteIndex: 0,
+                                size: 92,
+                                radius: 30,
+                                fontSize: 32,
+                                imagePath: localAvatar,
+                                imageUrl: localAvatar == null
+                                    ? _avatarPath
+                                    : null,
+                                fallbackIcon: Icons.person_outline_rounded,
+                              ),
+                              Positioned(
+                                right: -4,
+                                bottom: -4,
+                                child: Container(
+                                  width: 30,
+                                  height: 30,
+                                  decoration: BoxDecoration(
+                                    color: context.jade,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: context.paper,
+                                      width: 2,
+                                    ),
+                                  ),
+                                  child: const Icon(
+                                    Icons.camera_alt_outlined,
+                                    size: 15,
+                                    color: Color(0xFFF4FBF8),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.fromLTRB(18, 18, 18, 20),
+                      decoration: BoxDecoration(
+                        color: context.card,
+                        borderRadius: BorderRadius.circular(19),
+                        border: Border.all(color: context.line),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '昵称',
+                            style: AppTextStyles.sans(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: context.ink3,
+                              letterSpacing: .08,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          TextField(
+                            key: const ValueKey('profile-nickname-field'),
+                            controller: _nameController,
+                            maxLength: 20,
+                            textInputAction: TextInputAction.done,
+                            onChanged: (_) => setState(() {}),
+                            onSubmitted: (_) => _save(),
+                            style: AppTextStyles.sans(
+                              fontSize: 15,
+                              color: context.ink,
+                            ),
+                            decoration: const InputDecoration(
+                              hintText: '请输入昵称',
+                              counterText: '',
+                              prefixIcon: Icon(
+                                Icons.person_outline_rounded,
+                                size: 18,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            '登录手机号',
+                            style: AppTextStyles.sans(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: context.ink3,
+                              letterSpacing: .08,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 13,
+                              vertical: 13,
+                            ),
+                            decoration: BoxDecoration(
+                              color: context.card2,
+                              borderRadius: BorderRadius.circular(13),
+                              border: Border.all(color: context.line2),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.phone_iphone_rounded,
+                                  size: 17,
+                                  color: context.ink4,
+                                ),
+                                const SizedBox(width: 10),
+                                Text(
+                                  widget.phone,
+                                  style: AppTextStyles.mono(
+                                    fontSize: 13,
+                                    color: context.ink2,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      '昵称和头像会同步到账号，在其他设备登录后也会显示。',
+                      style: AppTextStyles.sans(
+                        fontSize: 10.5,
+                        color: context.ink4,
+                        height: 1.7,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            BottomActionBar(
+              child: PrimaryButton(
+                key: const ValueKey('profile-save'),
+                label: _saving ? '保存中…' : '保存资料',
+                onTap: _saving || name.isEmpty ? null : _save,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pickAvatar() async {
+    try {
+      final picked = await _imageService.pickImages(limit: 1);
+      if (!mounted || picked.isEmpty) return;
+      final previous = _pickedPath;
+      setState(() {
+        _pickedPath = picked.first;
+        _avatarPath = picked.first;
+      });
+      if (previous != null) {
+        File(previous).delete().then<void>((_) {}, onError: (_, _) {});
+      }
+    } catch (_) {
+      if (mounted) showNotice(context, '无法读取头像，请检查相册权限');
+    }
+  }
+
+  Future<void> _save() async {
+    if (_saving) return;
+    final name = _nameController.text.trim();
+    if (name.isEmpty) {
+      showNotice(context, '请填写昵称');
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      await widget.onSave(name, _avatarPath);
+      _saved = true;
+    } on Object catch (error) {
+      if (mounted) {
+        setState(() => _saving = false);
+        showNotice(context, error.toString());
+      }
+    }
+  }
+
+  bool _isRemotePath(String path) {
+    return path.startsWith('http://') || path.startsWith('https://');
+  }
+}
+
 class _ProfileCard extends StatelessWidget {
   const _ProfileCard({
     required this.records,
     required this.displayName,
     required this.avatarUrl,
     required this.loggedIn,
+    required this.onEditProfile,
   });
 
   final List<BorrowRecord> records;
   final String displayName;
   final String? avatarUrl;
   final bool loggedIn;
+  final VoidCallback onEditProfile;
 
   @override
   Widget build(BuildContext context) {
@@ -2348,143 +3013,169 @@ class _ProfileCard extends StatelessWidget {
         .where((key) => key.isNotEmpty)
         .toSet()
         .length;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(18, 17, 18, 15),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF304139), Color(0xFF17211D), Color(0xFF24342C)],
-        ),
-        borderRadius: BorderRadius.circular(23),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: .16),
-            blurRadius: 24,
-            offset: const Offset(0, 14),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              AvatarBadge(
-                key: const ValueKey('mine-avatar'),
-                label: loggedIn && displayName.isNotEmpty
-                    ? displayName.substring(0, 1)
-                    : '拾',
-                paletteIndex: 0,
-                size: 58,
-                radius: 18,
-                fontSize: 22,
-                imageUrl: avatarUrl,
-                fallbackIcon: Icons.person_outline_rounded,
+    return Semantics(
+      button: loggedIn,
+      label: loggedIn ? '编辑个人资料' : null,
+      child: GestureDetector(
+        onTap: loggedIn ? onEditProfile : null,
+        behavior: HitTestBehavior.opaque,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(18, 17, 18, 15),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF304139), Color(0xFF17211D), Color(0xFF24342C)],
+            ),
+            borderRadius: BorderRadius.circular(23),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: .16),
+                blurRadius: 24,
+                offset: const Offset(0, 14),
               ),
-              const SizedBox(width: 13),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
+            ],
+          ),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  AvatarBadge(
+                    key: const ValueKey('mine-avatar'),
+                    label: loggedIn && displayName.isNotEmpty
+                        ? displayName.substring(0, 1)
+                        : '拾',
+                    paletteIndex: 0,
+                    size: 58,
+                    radius: 18,
+                    fontSize: 22,
+                    imageUrl: avatarUrl,
+                    fallbackIcon: Icons.person_outline_rounded,
+                  ),
+                  const SizedBox(width: 13),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Flexible(
-                          child: Text(
-                            loggedIn ? displayName : '拾花人',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTextStyles.serif(
-                              fontSize: 21,
-                              color: const Color(0xFFF1EEE2),
-                              letterSpacing: .05,
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                loggedIn ? displayName : '拾花人',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTextStyles.serif(
+                                  fontSize: 21,
+                                  color: const Color(0xFFF1EEE2),
+                                  letterSpacing: .05,
+                                ),
+                              ),
                             ),
-                          ),
+                            if (!loggedIn) ...[
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFE0B867)
+                                      .withValues(alpha: .15),
+                                  borderRadius: BorderRadius.circular(5),
+                                  border: Border.all(
+                                    color: const Color(0xFFE0B867)
+                                        .withValues(alpha: .28),
+                                  ),
+                                ),
+                                child: Text(
+                                  '游客账本',
+                                  style: AppTextStyles.serif(
+                                    fontSize: 8.5,
+                                    color: const Color(0xFFE2BE78),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
-                        if (!loggedIn) ...[
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFE0B867)
-                                  .withValues(alpha: .15),
-                              borderRadius: BorderRadius.circular(5),
-                              border: Border.all(
-                                color: const Color(0xFFE0B867)
-                                    .withValues(alpha: .28),
-                              ),
-                            ),
-                            child: Text(
-                              '游客账本',
-                              style: AppTextStyles.serif(
-                                fontSize: 8.5,
-                                color: const Color(0xFFE2BE78),
-                              ),
-                            ),
-                          ),
-                        ],
                       ],
+                    ),
+                  ),
+                  if (loggedIn)
+                    Container(
+                      width: 28,
+                      height: 28,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: .08),
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: .12),
+                        ),
+                      ),
+                      child: const Icon(
+                        Icons.edit_outlined,
+                        size: 14,
+                        color: Color(0xB8F1EEE2),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 15),
+              Container(
+                padding: const EdgeInsets.only(top: 12),
+                decoration: BoxDecoration(
+                  border: Border(
+                    top: BorderSide(color: Colors.white.withValues(alpha: .13)),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    MetricColumn(
+                      key: const ValueKey('profile-lent-item-times'),
+                      label: '借出次数',
+                      value: '${lentItems.times} 次',
+                      labelSize: 8.5,
+                      labelColor: const Color(0x75F1EEE2),
+                      valueSize: 11.5,
+                      valueColor: const Color(0xFF7FD0B6),
+                      spacing: 4,
+                    ),
+                    MetricColumn(
+                      key: const ValueKey('profile-lent-item-count'),
+                      label: '借出件数',
+                      value: '${lentItems.itemCount} 件',
+                      labelSize: 8.5,
+                      labelColor: const Color(0x75F1EEE2),
+                      valueSize: 11.5,
+                      valueColor: const Color(0xFFE2BE78),
+                      spacing: 4,
+                    ),
+                    MetricColumn(
+                      key: const ValueKey('profile-outside-item-count'),
+                      label: '待拾回',
+                      value: '$outsideItemCount 件',
+                      labelSize: 8.5,
+                      labelColor: const Color(0x75F1EEE2),
+                      valueSize: 11.5,
+                      valueColor: const Color(0xFFF1EEE2),
+                      spacing: 4,
+                    ),
+                    MetricColumn(
+                      label: '往来记录',
+                      value: '${records.length} 条',
+                      labelSize: 8.5,
+                      labelColor: const Color(0x75F1EEE2),
+                      valueSize: 11.5,
+                      valueColor: const Color(0xFFF1EEE2),
+                      spacing: 4,
                     ),
                   ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 15),
-          Container(
-            padding: const EdgeInsets.only(top: 12),
-            decoration: BoxDecoration(
-              border: Border(
-                top: BorderSide(color: Colors.white.withValues(alpha: .13)),
-              ),
-            ),
-            child: Row(
-              children: [
-                MetricColumn(
-                  key: const ValueKey('profile-lent-item-times'),
-                  label: '借出次数',
-                  value: '${lentItems.times} 次',
-                  labelSize: 8.5,
-                  labelColor: const Color(0x75F1EEE2),
-                  valueSize: 11.5,
-                  valueColor: const Color(0xFF7FD0B6),
-                  spacing: 4,
-                ),
-                MetricColumn(
-                  key: const ValueKey('profile-lent-item-count'),
-                  label: '借出件数',
-                  value: '${lentItems.itemCount} 件',
-                  labelSize: 8.5,
-                  labelColor: const Color(0x75F1EEE2),
-                  valueSize: 11.5,
-                  valueColor: const Color(0xFFE2BE78),
-                  spacing: 4,
-                ),
-                MetricColumn(
-                  key: const ValueKey('profile-outside-item-count'),
-                  label: '待拾回',
-                  value: '$outsideItemCount 件',
-                  labelSize: 8.5,
-                  labelColor: const Color(0x75F1EEE2),
-                  valueSize: 11.5,
-                  valueColor: const Color(0xFFF1EEE2),
-                  spacing: 4,
-                ),
-                MetricColumn(
-                  label: '往来记录',
-                  value: '${records.length} 条',
-                  labelSize: 8.5,
-                  labelColor: const Color(0x75F1EEE2),
-                  valueSize: 11.5,
-                  valueColor: const Color(0xFFF1EEE2),
-                  spacing: 4,
-                ),
-              ],
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

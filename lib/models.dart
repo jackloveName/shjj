@@ -11,6 +11,7 @@ enum AppScreen {
   contacts,
   contactCreate,
   contactDetail,
+  profileEdit,
 }
 
 enum MainTab { home, items, mine }
@@ -57,6 +58,42 @@ enum ReminderTone {
   final String label;
 }
 
+enum RecordEventType {
+  created,
+  reminded,
+  edited,
+  extended,
+  partialReturn,
+  returned,
+  gifted,
+}
+
+class RecordEvent {
+  const RecordEvent({required this.type, required this.at, this.detail = ''});
+
+  final RecordEventType type;
+  final DateTime at;
+  final String detail;
+
+  factory RecordEvent.fromJson(Map<String, dynamic> json) {
+    return RecordEvent(
+      type: RecordEventType.values.byName(
+        json['type'] as String? ?? RecordEventType.created.name,
+      ),
+      at:
+          DateTime.tryParse(json['at'] as String? ?? '') ??
+          DateTime.fromMillisecondsSinceEpoch(0),
+      detail: json['detail'] as String? ?? '',
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'type': type.name,
+    'at': at.toIso8601String(),
+    'detail': detail,
+  };
+}
+
 class BorrowRecord {
   const BorrowRecord({
     required this.direction,
@@ -79,6 +116,9 @@ class BorrowRecord {
     this.dueAt,
     this.itemId,
     this.imagePaths = const [],
+    this.lendImagePaths = const [],
+    this.returnImagePaths = const [],
+    this.events = const [],
     this.updatedAt,
   });
 
@@ -102,6 +142,9 @@ class BorrowRecord {
   final DateTime? dueAt;
   final String? itemId;
   final List<String> imagePaths;
+  final List<String> lendImagePaths;
+  final List<String> returnImagePaths;
+  final List<RecordEvent> events;
   final DateTime? updatedAt;
 
   bool get isOpen =>
@@ -120,6 +163,9 @@ class BorrowRecord {
     DateTime? dueAt,
     String? itemId,
     List<String>? imagePaths,
+    List<String>? lendImagePaths,
+    List<String>? returnImagePaths,
+    List<RecordEvent>? events,
     DateTime? updatedAt,
   }) {
     return BorrowRecord(
@@ -143,11 +189,26 @@ class BorrowRecord {
       dueAt: dueAt ?? this.dueAt,
       itemId: itemId ?? this.itemId,
       imagePaths: imagePaths ?? this.imagePaths,
+      lendImagePaths: lendImagePaths ?? this.lendImagePaths,
+      returnImagePaths: returnImagePaths ?? this.returnImagePaths,
+      events: events ?? this.events,
       updatedAt: updatedAt ?? this.updatedAt,
     );
   }
 
   factory BorrowRecord.fromJson(Map<String, dynamic> json) {
+    final imagePaths = (json['imagePaths'] as List<dynamic>? ?? const [])
+        .whereType<String>()
+        .toList();
+    final lendImagePaths =
+        (json['lendImagePaths'] as List<dynamic>? ?? const [])
+            .whereType<String>()
+            .toList();
+    final returnImagePaths =
+        (json['returnImagePaths'] as List<dynamic>? ?? const [])
+            .whereType<String>()
+            .toList();
+    final rawEvents = json['events'] as List<dynamic>? ?? const [];
     return BorrowRecord(
       id: json['id'] as String? ?? '',
       direction: RecordDirection.values.byName(
@@ -176,8 +237,16 @@ class BorrowRecord {
       occurredAt: DateTime.tryParse(json['occurredAt'] as String? ?? ''),
       dueAt: DateTime.tryParse(json['dueAt'] as String? ?? ''),
       itemId: json['itemId'] as String?,
-      imagePaths: (json['imagePaths'] as List<dynamic>? ?? const [])
-          .whereType<String>()
+      imagePaths: imagePaths,
+      lendImagePaths: lendImagePaths.isNotEmpty
+          ? lendImagePaths
+          : returnImagePaths.isEmpty
+          ? imagePaths
+          : const [],
+      returnImagePaths: returnImagePaths,
+      events: rawEvents
+          .whereType<Map>()
+          .map((item) => RecordEvent.fromJson(Map<String, dynamic>.from(item)))
           .toList(),
       updatedAt: DateTime.tryParse(json['updatedAt'] as String? ?? ''),
     );
@@ -205,6 +274,9 @@ class BorrowRecord {
       'dueAt': dueAt?.toIso8601String(),
       'itemId': itemId,
       'imagePaths': imagePaths,
+      'lendImagePaths': lendImagePaths,
+      'returnImagePaths': returnImagePaths,
+      'events': events.map((event) => event.toJson()).toList(),
       'updatedAt': updatedAt?.toIso8601String(),
     };
   }

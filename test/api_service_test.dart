@@ -1,8 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shjj/services/api/api_settings.dart';
 import 'package:shjj/services/api/api_client.dart';
 import 'package:shjj/services/api/auth_api.dart';
 import 'package:shjj/services/api/config_api.dart';
@@ -16,6 +18,9 @@ class _FakeConfigApi extends ConfigApi {
   @override
   Future<dynamic> getPublicConfig(String key) async {
     requestedKeys.add(key);
+    if (key == ProtocolKind.registration.configKey) {
+      return {'paramValue': '<p>本协议由你与\${email}共同订立</p><p>运营主体：\${name}</p>'};
+    }
     return {'paramValue': '<p>欢迎使用 \${name}</p><p>联系：\${email}</p>'};
   }
 }
@@ -34,10 +39,34 @@ void main() {
 
     final text = await protocols.load(ProtocolKind.privacy);
     expect(config.requestedKeys.single, 'SHJJ_PRIVACY_PROTOC');
-    expect(text, contains('欢迎使用 拾花借记运营方'));
-    expect(text, contains('联系：联系邮箱待配置'));
+    expect(text, contains('欢迎使用 ${ApiSettings.operatorName}'));
+    expect(text, contains('联系：${ApiSettings.contactEmail}'));
     expect(text, isNot(contains('<p>')));
   });
+
+  test('legal operator and email follow the target platform', () {
+    expect(ApiSettings.operatorNameFor(TargetPlatform.iOS), 'Cindy Siemers');
+    expect(
+      ApiSettings.contactEmailFor(TargetPlatform.iOS),
+      'diohlog@hotmail.com',
+    );
+    expect(ApiSettings.operatorNameFor(TargetPlatform.android), '广州市唯若科技有限公司');
+    expect(
+      ApiSettings.contactEmailFor(TargetPlatform.android),
+      'gouque9666679@163.com',
+    );
+  });
+
+  test(
+    'registration agreement names the operator as the contracting party',
+    () async {
+      final protocols = ProtocolService(_FakeConfigApi());
+
+      final text = await protocols.load(ProtocolKind.registration);
+      expect(text, contains('本协议由你与${ApiSettings.operatorName}共同订立'));
+      expect(text, isNot(contains('本协议由你与${ApiSettings.contactEmail}共同订立')));
+    },
+  );
 
   test('api client unwraps successful response data', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);

@@ -40,6 +40,10 @@ class LentItemSummary {
 abstract final class LedgerLogic {
   static int _recordSequence = 0;
 
+  static List<String> _mergePaths(Iterable<String> paths) {
+    return paths.where((path) => path.trim().isNotEmpty).toSet().toList();
+  }
+
   static String _newRecordId(DateTime occurredAt) {
     final occurred = occurredAt.microsecondsSinceEpoch;
     final now = DateTime.now().microsecondsSinceEpoch;
@@ -96,6 +100,39 @@ abstract final class LedgerLogic {
     return DateTime.now().subtract(Duration(days: elapsed));
   }
 
+  static int elapsedCalendarDaysSince(DateTime occurredAt, {DateTime? now}) {
+    final current = now ?? DateTime.now();
+    final today = DateTime(current.year, current.month, current.day);
+    final occurredDay = DateTime(
+      occurredAt.year,
+      occurredAt.month,
+      occurredAt.day,
+    );
+    return today.difference(occurredDay).inDays.clamp(0, 999);
+  }
+
+  static int elapsedDaysFor(BorrowRecord record, {DateTime? now}) {
+    return elapsedCalendarDaysSince(effectiveOccurredAt(record), now: now);
+  }
+
+  static int overdueDaysFor(BorrowRecord record, {DateTime? now}) {
+    final dueAt = record.dueAt;
+    if (dueAt == null) return 0;
+    final current = now ?? DateTime.now();
+    final today = DateTime(current.year, current.month, current.day);
+    final dueDay = DateTime(dueAt.year, dueAt.month, dueAt.day);
+    return today.difference(dueDay).inDays.clamp(0, 999);
+  }
+
+  static int remainingDaysFor(BorrowRecord record, {DateTime? now}) {
+    final dueAt = record.dueAt;
+    if (dueAt == null) return 0;
+    final current = now ?? DateTime.now();
+    final today = DateTime(current.year, current.month, current.day);
+    final dueDay = DateTime(dueAt.year, dueAt.month, dueAt.day);
+    return dueDay.difference(today).inDays.clamp(0, 999);
+  }
+
   static BorrowRecord refreshRecordStatus(
     BorrowRecord record, {
     DateTime? now,
@@ -105,13 +142,7 @@ abstract final class LedgerLogic {
     }
     final current = now ?? DateTime.now();
     final occurredAt = effectiveOccurredAt(record);
-    final today = DateTime(current.year, current.month, current.day);
-    final occurredDay = DateTime(
-      occurredAt.year,
-      occurredAt.month,
-      occurredAt.day,
-    );
-    final elapsed = today.difference(occurredDay).inDays.clamp(0, 999);
+    final elapsed = elapsedCalendarDaysSince(occurredAt, now: current);
     final direction = switch (record.direction) {
       RecordDirection.out => '借出',
       RecordDirection.borrowed => '借入',
@@ -122,18 +153,20 @@ abstract final class LedgerLogic {
     var tone = record.tone;
     final dueAt = record.dueAt;
     if (dueAt != null) {
+      final overdueDays = overdueDaysFor(record, now: current);
+      final today = DateTime(current.year, current.month, current.day);
       final dueDay = DateTime(dueAt.year, dueAt.month, dueAt.day);
-      final overdueDays = today.difference(dueDay).inDays;
+      final dueDayDelta = today.difference(dueDay).inDays;
       if (record.state == '部分归还中') {
-        if (overdueDays > 0) {
+        if (dueDayDelta > 0) {
           tone = StatusTone.due;
-        } else if (overdueDays == 0) {
+        } else if (dueDayDelta == 0) {
           tone = StatusTone.today;
         }
-      } else if (overdueDays > 0) {
+      } else if (dueDayDelta > 0) {
         state = '逾期 $overdueDays 天';
         tone = StatusTone.due;
-      } else if (overdueDays == 0) {
+      } else if (dueDayDelta == 0) {
         state = '今天到期';
         tone = StatusTone.today;
       } else {
@@ -264,6 +297,7 @@ abstract final class LedgerLogic {
     final amountText = isItem
         ? (entry.amountCents > 0 ? '¥${formatCents(entry.amountCents)}' : '实物')
         : '${isOutgoing ? '+' : '−'}¥${formatCents(entry.amountCents)}';
+    final now = DateTime.now();
     return BorrowRecord(
       id: _newRecordId(entry.occurredAt),
       direction: isOutgoing ? RecordDirection.out : RecordDirection.borrowed,
@@ -292,7 +326,17 @@ abstract final class LedgerLogic {
       dueAt: entry.dueAt,
       itemId: isItem ? entry.assetName.trim() : null,
       imagePaths: entry.imagePaths,
-      updatedAt: DateTime.now(),
+      lendImagePaths: isItem ? entry.imagePaths : const [],
+      returnImagePaths: const [],
+      events: [
+        RecordEvent(
+          type: RecordEventType.created,
+          at: now,
+          detail:
+              '${isOutgoing ? '借出' : '借入'}${isItem ? entry.assetName.trim() : '金钱往来'}',
+        ),
+      ],
+      updatedAt: now,
     );
   }
 
@@ -323,6 +367,12 @@ abstract final class LedgerLogic {
     final amountText = isItem
         ? (entry.amountCents > 0 ? '¥${formatCents(entry.amountCents)}' : '实物')
         : '${isOutgoing ? '+' : '−'}¥${formatCents(entry.amountCents)}';
+    final now = DateTime.now();
+    final lendImages = isItem ? entry.imagePaths : existing.lendImagePaths;
+    final mergedImages = _mergePaths([
+      ...lendImages,
+      ...existing.returnImagePaths,
+    ]);
     return BorrowRecord(
       id: existing.id,
       direction: isOutgoing ? RecordDirection.out : RecordDirection.borrowed,
@@ -334,7 +384,7 @@ abstract final class LedgerLogic {
       title: keepsSettledState ? existing.title : title,
       meta: keepsSettledState
           ? existing.meta
-          : '${quadrant.direction} ${DateTime.now().difference(entry.occurredAt).inDays.clamp(0, 999)} 天',
+          : '${quadrant.direction} ${elapsedCalendarDaysSince(entry.occurredAt)} 天',
       amount: keepsSettledState ? existing.amount : amountText,
       state: keepsSettledState
           ? existing.state
@@ -355,31 +405,58 @@ abstract final class LedgerLogic {
       occurredAt: entry.occurredAt,
       dueAt: entry.dueAt,
       itemId: isItem ? entry.assetName.trim() : null,
-      imagePaths: entry.imagePaths,
-      updatedAt: DateTime.now(),
+      imagePaths: mergedImages,
+      lendImagePaths: lendImages,
+      returnImagePaths: existing.returnImagePaths,
+      events: [
+        ...existing.events,
+        RecordEvent(type: RecordEventType.edited, at: now, detail: '更新了这笔往来'),
+      ],
+      updatedAt: now,
     );
   }
 
   static BorrowRecord settle(BorrowRecord record, SettlementType type) {
+    final now = DateTime.now();
+    final event = switch (type) {
+      SettlementType.returned => RecordEvent(
+        type: RecordEventType.returned,
+        at: now,
+        detail: record.kind == AssetKind.item ? '标记为已归还' : '标记为已结清',
+      ),
+      SettlementType.offsetByFavor => RecordEvent(
+        type: RecordEventType.returned,
+        at: now,
+        detail: '以人情抵消',
+      ),
+      SettlementType.gifted => RecordEvent(
+        type: RecordEventType.gifted,
+        at: now,
+        detail: record.kind == AssetKind.item ? '物品转赠' : '款项免除',
+      ),
+    };
     return switch (type) {
       SettlementType.returned => record.copyWith(
         state: record.kind == AssetKind.item ? '已归还' : '已结清',
         tone: StatusTone.ok,
         amount: record.kind == AssetKind.money ? '¥0' : record.amount,
         remainingAmountCents: 0,
-        updatedAt: DateTime.now(),
+        events: [...record.events, event],
+        updatedAt: now,
       ),
       SettlementType.offsetByFavor => record.copyWith(
         state: '人情抵消',
         tone: StatusTone.ok,
         remainingAmountCents: 0,
-        updatedAt: DateTime.now(),
+        events: [...record.events, event],
+        updatedAt: now,
       ),
       SettlementType.gifted => record.copyWith(
         state: record.kind == AssetKind.money ? '已免除' : '已转赠',
         tone: StatusTone.quiet,
         remainingAmountCents: 0,
-        updatedAt: DateTime.now(),
+        events: [...record.events, event],
+        updatedAt: now,
       ),
     };
   }
@@ -398,7 +475,36 @@ abstract final class LedgerLogic {
       tone: StatusTone.today,
       amount: '待 ¥${formatCents(remaining)}',
       remainingAmountCents: remaining,
+      events: [
+        ...record.events,
+        RecordEvent(
+          type: RecordEventType.partialReturn,
+          at: DateTime.now(),
+          detail:
+              '归还 ¥${formatCents(paymentCents)}，剩余 ¥${formatCents(remaining)}',
+        ),
+      ],
       updatedAt: DateTime.now(),
+    );
+  }
+
+  static BorrowRecord extendDueDate(
+    BorrowRecord record,
+    DateTime dueAt, {
+    required String dateLabel,
+  }) {
+    final now = DateTime.now();
+    return record.copyWith(
+      dueAt: dueAt,
+      events: [
+        ...record.events,
+        RecordEvent(
+          type: RecordEventType.extended,
+          at: now,
+          detail: '续借至 $dateLabel',
+        ),
+      ],
+      updatedAt: now,
     );
   }
 
@@ -479,9 +585,6 @@ abstract final class LedgerLogic {
     return contacts.map((contact) {
       final related = records.where((record) => record.who == contact.name);
       final openRecords = related.where((record) => record.isOpen).toList();
-      final openItems = openRecords
-          .where((record) => record.kind == AssetKind.item)
-          .length;
       var net = 0;
       for (final record in openRecords) {
         if (record.kind != AssetKind.money ||
@@ -494,7 +597,6 @@ abstract final class LedgerLogic {
 
       final subtitle = [
         if (openRecords.isNotEmpty) '${openRecords.length} 笔未结清',
-        if (openItems > 0) '$openItems 件物品在外',
         if (openRecords.isEmpty) '已结清',
       ].join(' · ');
       final (balance, tone) = net > 0

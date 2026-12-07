@@ -39,6 +39,7 @@ class ProtocolService {
       throw StateError('服务端尚未配置${kind.title}正文');
     }
     final resolved = text
+        .replaceAll(r'本协议由你与${email}共同订立', r'本协议由你与${name}共同订立')
         .replaceAll(r'${name}', ApiSettings.operatorName)
         .replaceAll(r'${email}', ApiSettings.contactEmail);
     _cache[kind] = (time: DateTime.now(), text: resolved);

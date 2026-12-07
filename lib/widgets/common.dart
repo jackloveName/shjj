@@ -64,6 +64,105 @@ void showNotice(
   _activeTopNotice = entry;
 }
 
+Future<bool> showLedgerConfirmationDialog(
+  BuildContext context, {
+  required String title,
+  required String message,
+  required String confirmLabel,
+  String cancelLabel = '取消',
+  bool danger = false,
+}) async {
+  return await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) {
+          final accent = danger ? dialogContext.cinnabar : dialogContext.jade;
+          final accentSoft = danger
+              ? dialogContext.cinnabarSoft
+              : dialogContext.jadeSoft;
+          return Dialog(
+            insetPadding: const EdgeInsets.symmetric(
+              horizontal: 24,
+              vertical: 24,
+            ),
+            backgroundColor: Colors.transparent,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
+              decoration: BoxDecoration(
+                color: dialogContext.card,
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: dialogContext.line),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: .2),
+                    blurRadius: 36,
+                    offset: const Offset(0, 16),
+                  ),
+                ],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: AppTextStyles.serif(
+                      fontSize: 20,
+                      color: dialogContext.ink,
+                    ),
+                  ),
+                  const SizedBox(height: 9),
+                  Text(
+                    message,
+                    style: AppTextStyles.sans(
+                      fontSize: 12.5,
+                      color: dialogContext.ink3,
+                      height: 1.75,
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: PrimaryButton(
+                          label: cancelLabel,
+                          secondary: true,
+                          height: 44,
+                          onTap: () => Navigator.pop(dialogContext, false),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextButton(
+                          onPressed: () => Navigator.pop(dialogContext, true),
+                          style: TextButton.styleFrom(
+                            backgroundColor: accentSoft,
+                            foregroundColor: accent,
+                            minimumSize: const Size.fromHeight(44),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          child: Text(
+                            confirmLabel,
+                            style: AppTextStyles.sans(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: accent,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ) ??
+      false;
+}
+
 class _TopNotice extends StatefulWidget {
   const _TopNotice({
     required this.message,
@@ -454,12 +553,14 @@ class RelationStamp extends StatelessWidget {
     '其他': Color(0xFF6F7772),
   };
 
+  static Color colorFor(BuildContext context, String relation) {
+    final base = _colors[relation] ?? const Color(0xFF6F7772);
+    return context.isDark ? Color.lerp(base, Colors.white, .28)! : base;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final base = _colors[relation] ?? const Color(0xFF6F7772);
-    final foreground = context.isDark
-        ? Color.lerp(base, Colors.white, .28)!
-        : base;
+    final foreground = colorFor(context, relation);
     final background = Color.alphaBlend(
       foreground.withValues(alpha: context.isDark ? .16 : .11),
       context.card,
@@ -515,59 +616,65 @@ class _LedgerDatePickerSheetState extends State<LedgerDatePickerSheet> {
   Widget build(BuildContext context) {
     return SafeArea(
       top: false,
-      child: Container(
-        height: MediaQuery.sizeOf(context).height * .72,
-        padding: const EdgeInsets.fromLTRB(18, 10, 18, 20),
-        decoration: BoxDecoration(
-          color: context.card,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * .72,
         ),
-        child: Column(
-          children: [
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: context.line,
-                borderRadius: BorderRadius.circular(3),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(18, 10, 18, 20),
+          decoration: BoxDecoration(
+            color: context.card,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: context.line,
+                  borderRadius: BorderRadius.circular(3),
+                ),
               ),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    widget.title,
-                    style: AppTextStyles.serif(
-                      fontSize: 20,
-                      color: context.ink,
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      widget.title,
+                      style: AppTextStyles.serif(
+                        fontSize: 20,
+                        color: context.ink,
+                      ),
                     ),
                   ),
-                ),
-                AppIconButton(
-                  icon: Icons.close_rounded,
-                  framed: false,
-                  onTap: () => Navigator.pop(context),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Expanded(
-              child: CalendarDatePicker(
-                initialDate: _selectedDate,
-                firstDate: widget.firstDate,
-                lastDate: widget.lastDate,
-                onDateChanged: (date) {
-                  setState(() => _selectedDate = date);
-                },
+                  AppIconButton(
+                    icon: Icons.close_rounded,
+                    framed: false,
+                    onTap: () => Navigator.pop(context),
+                  ),
+                ],
               ),
-            ),
-            PrimaryButton(
-              label: '确定',
-              height: 48,
-              onTap: () => Navigator.pop(context, _selectedDate),
-            ),
-          ],
+              const SizedBox(height: 8),
+              SizedBox(
+                height: 340,
+                child: CalendarDatePicker(
+                  initialDate: _selectedDate,
+                  firstDate: widget.firstDate,
+                  lastDate: widget.lastDate,
+                  onDateChanged: (date) {
+                    setState(() => _selectedDate = date);
+                  },
+                ),
+              ),
+              PrimaryButton(
+                label: '确定',
+                height: 48,
+                onTap: () => Navigator.pop(context, _selectedDate),
+              ),
+            ],
+          ),
         ),
       ),
     );

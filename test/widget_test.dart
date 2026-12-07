@@ -8,6 +8,7 @@ import 'package:shjj/data/ledger_logic.dart';
 import 'package:shjj/data/ledger_repository.dart';
 import 'package:shjj/main.dart';
 import 'package:shjj/models.dart';
+import 'package:shjj/screens/detail_mine.dart';
 import 'package:shjj/screens/home_quick.dart';
 import 'package:shjj/screens/items_contacts.dart';
 import 'package:shjj/services/app_services.dart';
@@ -323,6 +324,12 @@ void main() {
     expect(clipboardText, isNotNull);
     expect(clipboardText, contains('林小满'));
     expect(clipboardText, contains('山茶文具店'));
+
+    await tester.tap(find.byType(RecordRow).first);
+    await tester.pumpAndSettle();
+    expect(find.text('操作时间轴'), findsOneWidget);
+    expect(find.text('发送提醒'), findsOneWidget);
+    expect(find.text('已复制一次提醒话术'), findsOneWidget);
   });
 
   testWidgets('static section labels do not show a false action arrow', (
@@ -449,6 +456,30 @@ void main() {
     expect(colors.length, relations.length);
   });
 
+  testWidgets('new contact relation choices use distinct colors', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: ContactCreatePage(
+          existingNames: const {},
+          onBack: () {},
+          onSave: (_) {},
+        ),
+      ),
+    );
+
+    final colors = <Color>{};
+    for (final relation in RelationStamp.relations) {
+      final material = tester.widget<Material>(
+        find.byKey(ValueKey('contact-relation-$relation')),
+      );
+      colors.add(material.color!);
+    }
+    expect(colors.length, RelationStamp.relations.length);
+  });
+
   testWidgets('human relationship card renders compact metrics and sections', (
     tester,
   ) async {
@@ -512,9 +543,9 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.text('在借物品'), findsOneWidget);
+    expect(find.text('物品往来'), findsOneWidget);
     final openItemsHeader = find.byKey(
-      const ValueKey('contact-open-items-header'),
+      const ValueKey('contact-item-records-header'),
     );
     expect(
       find.descendant(of: openItemsHeader, matching: find.textContaining('件')),
@@ -561,6 +592,100 @@ void main() {
     expect(addedMemo?.time, today);
     expect(addedMemo?.content, '带了一盒茶叶');
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('contact card lists money records in both directions', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    BorrowRecord? opened;
+    final contact = SampleData.contacts[2];
+    const lent = BorrowRecord(
+      id: 'money-out',
+      direction: RecordDirection.out,
+      kind: AssetKind.money,
+      who: '苏晚',
+      relation: '同学',
+      initial: '晚',
+      avatarIndex: 2,
+      title: '借款',
+      meta: '借出 18 天',
+      amount: '+¥2,000',
+      state: '待归还',
+      tone: StatusTone.info,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: ContactDetailPage(
+          contact: contact,
+          records: [lent, SampleData.records[2]],
+          onBack: () {},
+          onOpenRecord: (record) => opened = record,
+          onAddMemo: (_) {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('金钱往来'), findsOneWidget);
+    expect(find.text('我借出'), findsOneWidget);
+    expect(find.text('我借入'), findsOneWidget);
+    expect(find.text('+¥2,000'), findsOneWidget);
+    expect(find.text('−¥500'), findsOneWidget);
+
+    await tester.tap(
+      find.byKey(const ValueKey('contact-money-record-money-out')),
+    );
+    await tester.pumpAndSettle();
+    expect(opened?.id, 'money-out');
+  });
+
+  testWidgets('contact card lists settled item history with direction', (
+    tester,
+  ) async {
+    final settled = SampleData.records.first.copyWith(
+      id: 'returned-item',
+      state: '已归还',
+      tone: StatusTone.ok,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: ContactDetailPage(
+          contact: SampleData.contacts.first,
+          records: [SampleData.records.first, settled],
+          onBack: () {},
+          onOpenRecord: (_) {},
+          onAddMemo: (_) {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('物品往来'), findsOneWidget);
+    expect(find.text('我借出'), findsNWidgets(2));
+    final settledRow = find.byKey(
+      const ValueKey('contact-item-record-returned-item'),
+    );
+    expect(settledRow, findsOneWidget);
+    final settledState = find.descendant(
+      of: settledRow,
+      matching: find.text('已归还'),
+    );
+    final settledName = find.descendant(
+      of: settledRow,
+      matching: find.text('《山茶文具店》'),
+    );
+    expect(settledState, findsOneWidget);
+    expect(settledName, findsOneWidget);
+    expect(
+      tester.getCenter(settledState).dx,
+      lessThan(tester.getCenter(settledName).dx),
+    );
   });
 
   testWidgets('secondary page title is horizontally centered', (tester) async {
@@ -781,6 +906,10 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('quick-contact-picker')));
     await tester.pumpAndSettle();
     expect(find.text('选择往来对象'), findsOneWidget);
+    expect(
+      tester.getSize(find.byType(BottomSheet)).height,
+      lessThan(844 * .72),
+    );
     expect(find.text('选择已保存的联系人，也可以跳转新增'), findsNothing);
     expect(find.text('只能选择已保存的联系人'), findsNothing);
     await tester.tap(find.text('苏晚').last);
@@ -798,6 +927,10 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('due-date-field')));
     await tester.pumpAndSettle();
     expect(find.text('选择约定归还日期'), findsOneWidget);
+    expect(
+      tester.getSize(find.byType(BottomSheet)).height,
+      lessThan(844 * .72),
+    );
   });
 
   testWidgets(
@@ -918,7 +1051,7 @@ void main() {
       await tester.tap(find.text('不设归还'));
       await tester.pumpAndSettle();
       expect(find.text('不设'), findsOneWidget);
-      await tester.tap(find.text('7 天'));
+      await tester.tap(find.text('7天'));
       await tester.pumpAndSettle();
       expect(find.text('不设'), findsNothing);
 
@@ -951,7 +1084,23 @@ void main() {
     expect(tester.getRect(saveButton).bottom, lessThanOrEqualTo(844));
 
     await tester.ensureVisible(find.byKey(const ValueKey('quick-note-field')));
-    expect(find.text('同步更新物品状态'), findsOneWidget);
+    expect(find.text('同步更新物品状态'), findsNothing);
+
+    final dueLabels = ['7天', '30天', '本月底', '不设归还'];
+    final dueCenters = [
+      for (final label in dueLabels) tester.getCenter(find.text(label)),
+    ];
+    expect(dueCenters.map((center) => center.dy).toSet().length, 1);
+    for (var index = 1; index < dueCenters.length; index++) {
+      expect(dueCenters[index].dx, greaterThan(dueCenters[index - 1].dx));
+    }
+
+    await tester.tap(find.byKey(const ValueKey('quick-kind-1')));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getSize(find.byKey(const ValueKey('quick-amount'))).height,
+      30,
+    );
   });
 
   testWidgets('new contact from quick entry returns and is selected', (
@@ -1012,14 +1161,17 @@ void main() {
 
     expect(find.text('物品详情'), findsOneWidget);
     expect(find.text('一笺借出'), findsOneWidget);
+    expect(find.text('查看记录'), findsOneWidget);
+    expect(find.text('提醒一下'), findsOneWidget);
+    expect(
+      tester.getCenter(find.text('查看记录')).dy,
+      tester.getCenter(find.text('提醒一下')).dy,
+    );
     expect(find.text('流转轨迹'), findsOneWidget);
     expect(find.text('编辑'), findsOneWidget);
     expect(find.text('删除'), findsOneWidget);
     expect(find.text('书籍'), findsNothing);
-    expect(
-      tester.getCenter(find.text('漂流中')).dx,
-      lessThan(tester.getCenter(find.text('山茶文具店')).dx),
-    );
+    expect(find.text('漂流中'), findsNothing);
 
     await tester.tap(find.byIcon(Icons.arrow_back_ios_new_rounded));
     await tester.pumpAndSettle();
@@ -1061,6 +1213,49 @@ void main() {
     expect(find.text('《测试相机》'), findsOneWidget);
   });
 
+  testWidgets('item detail current loan uses contact avatar or fallback icon', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    Widget buildPage(List<ContactRecord> contacts) {
+      return MaterialApp(
+        theme: AppTheme.light,
+        home: ItemDetailPage(
+          item: SampleData.items.first,
+          records: [SampleData.records.first],
+          contacts: contacts,
+          onBack: () {},
+          onOpenRecord: (_) {},
+          onOpenReminder: (_) {},
+          onEdit: () {},
+          onDelete: () {},
+        ),
+      );
+    }
+
+    final contact = SampleData.contacts.first.copyWith(
+      avatarPath: '/tmp/contact-avatar.jpg',
+    );
+    await tester.pumpWidget(buildPage([contact]));
+    await tester.pumpAndSettle();
+    final avatar = tester.widget<AvatarBadge>(
+      find.byKey(const ValueKey('current-loan-avatar')),
+    );
+    expect(avatar.imagePath, '/tmp/contact-avatar.jpg');
+    expect(avatar.fallbackIcon, Icons.person_outline_rounded);
+
+    await tester.pumpWidget(buildPage(const []));
+    await tester.pumpAndSettle();
+    final fallback = tester.widget<AvatarBadge>(
+      find.byKey(const ValueKey('current-loan-avatar')),
+    );
+    expect(fallback.imagePath, isNull);
+    expect(fallback.fallbackIcon, Icons.person_outline_rounded);
+  });
+
   testWidgets('item deletion asks for confirmation in a centered dialog', (
     tester,
   ) async {
@@ -1080,7 +1275,8 @@ void main() {
     await tester.tap(find.text('删除'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.byType(Dialog), findsOneWidget);
+    expect(find.byType(AlertDialog), findsNothing);
     expect(find.text('删除「山茶文具店」？'), findsOneWidget);
     await tester.tap(find.text('取消'));
     await tester.pumpAndSettle();
@@ -1122,7 +1318,7 @@ void main() {
         ),
       );
 
-      expect(find.text('2025-12-31'), findsOneWidget);
+      expect(find.text('2025-12-31'), findsWidgets);
       expect(find.text('平均借出'), findsOneWidget);
       expect(find.text('10 天'), findsOneWidget);
     },
@@ -1168,7 +1364,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('记录详情'), findsOneWidget);
     expect(find.text('拾花 · 借出物品'), findsOneWidget);
-    expect(find.text('一笺关系'), findsOneWidget);
+    expect(find.text('以往往来'), findsOneWidget);
     expect(find.text('本页明细'), findsOneWidget);
 
     expect(find.byIcon(Icons.more_horiz_rounded), findsNothing);
@@ -1236,6 +1432,190 @@ void main() {
     expect(find.text('记录详情'), findsOneWidget);
   });
 
+  testWidgets('record detail renders a large circular contact avatar', (
+    tester,
+  ) async {
+    Widget buildPage(String? avatarPath) {
+      return MaterialApp(
+        theme: AppTheme.light,
+        home: RecordDetailPage(
+          record: SampleData.records.first,
+          allRecords: SampleData.records,
+          counterpartAvatarPath: avatarPath,
+          onOpenRecord: (_) {},
+          onBack: () {},
+          onReminder: () {},
+          onSettle: (_) {},
+          onUpdateReturnDetails: (_, _) {},
+          onEdit: () {},
+          onDelete: () {},
+        ),
+      );
+    }
+
+    await tester.pumpWidget(buildPage('/tmp/contact-avatar.jpg'));
+    await tester.pumpAndSettle();
+    final contextAvatar = tester.widget<AvatarBadge>(
+      find.descendant(
+        of: find.byKey(const ValueKey('record-hero-avatar')),
+        matching: find.byType(AvatarBadge),
+      ),
+    );
+    expect(contextAvatar.size, 50);
+    expect(contextAvatar.radius, 25);
+    expect(contextAvatar.imagePath, '/tmp/contact-avatar.jpg');
+
+    await tester.pumpWidget(buildPage(null));
+    await tester.pumpAndSettle();
+    final fallbackAvatar = tester.widget<AvatarBadge>(
+      find.descendant(
+        of: find.byKey(const ValueKey('record-hero-avatar')),
+        matching: find.byType(AvatarBadge),
+      ),
+    );
+    expect(fallbackAvatar.imagePath, isNull);
+    expect(fallbackAvatar.fallbackIcon, Icons.person_outline_rounded);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('record detail falls back to the previous return photos', (
+    tester,
+  ) async {
+    Widget buildPage(BorrowRecord record, List<BorrowRecord> records) {
+      return MaterialApp(
+        theme: AppTheme.light,
+        home: RecordDetailPage(
+          record: record,
+          allRecords: records,
+          counterpartAvatarPath: null,
+          onOpenRecord: (_) {},
+          onBack: () {},
+          onReminder: () {},
+          onSettle: (_) {},
+          onUpdateReturnDetails: (_, _) {},
+          onEdit: () {},
+          onDelete: () {},
+        ),
+      );
+    }
+
+    final current = SampleData.records.first;
+    final returned = current.copyWith(
+      id: 'previous-return',
+      state: '已归还',
+      tone: StatusTone.ok,
+      imagePaths: const ['/tmp/previous-return-photo.jpg'],
+    );
+    await tester.pumpWidget(buildPage(current, [current, returned]));
+    await tester.pumpAndSettle();
+
+    expect(find.text('借还照片'), findsOneWidget);
+    expect(find.text('归还时'), findsOneWidget);
+    expect(find.byKey(const ValueKey('return-photo-group')), findsOneWidget);
+
+    final withOwnPhoto = current.copyWith(
+      imagePaths: const ['/tmp/lend-photo.jpg'],
+    );
+    await tester.pumpWidget(buildPage(withOwnPhoto, [withOwnPhoto, returned]));
+    await tester.pumpAndSettle();
+    expect(find.text('借出时'), findsOneWidget);
+    expect(find.text('归还时'), findsOneWidget);
+  });
+
+  testWidgets('record detail shows past records without duplicate identity', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    BorrowRecord? opened;
+    const past = BorrowRecord(
+      id: 'past-record',
+      direction: RecordDirection.out,
+      kind: AssetKind.money,
+      who: '林小满',
+      relation: '死党',
+      initial: '满',
+      avatarIndex: 0,
+      title: '借款',
+      meta: '借出 18 天',
+      amount: '+¥2,000',
+      state: '已结清',
+      tone: StatusTone.ok,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: RecordDetailPage(
+          record: SampleData.records.first,
+          allRecords: [SampleData.records.first, past],
+          counterpartAvatarPath: null,
+          onOpenRecord: (record) => opened = record,
+          onBack: () {},
+          onReminder: () {},
+          onSettle: (_) {},
+          onUpdateReturnDetails: (_, _) {},
+          onEdit: () {},
+          onDelete: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('以往往来'), findsOneWidget);
+    expect(find.text('1 笔'), findsOneWidget);
+    final pastRow = find.byKey(const ValueKey('record-past-past-record'));
+    expect(pastRow, findsOneWidget);
+    expect(find.byType(RelationStamp), findsOneWidget);
+    expect(find.text('林小满'), findsOneWidget);
+    await tester.ensureVisible(pastRow);
+    await tester.pumpAndSettle();
+    await tester.tap(pastRow);
+    await tester.pumpAndSettle();
+    expect(opened?.id, 'past-record');
+  });
+
+  testWidgets('contact record navigation unwinds through each parent page', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(const ShihuaLedgerApp());
+    await tester.pump();
+    await tester.tap(find.text('先随便逛逛 · 游客模式'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('我的').last);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('mine-contacts-entry')),
+    );
+    await tester.tap(find.byKey(const ValueKey('mine-contacts-entry')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('contact-row-林小满')));
+    await tester.pumpAndSettle();
+    expect(find.text('人情名片'), findsOneWidget);
+
+    await tester.tap(
+      find.byKey(const ValueKey('contact-item-record-sample-book')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('记录详情'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.arrow_back_ios_new_rounded).first);
+    await tester.pumpAndSettle();
+    expect(find.text('人情名片'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.arrow_back_ios_new_rounded).first);
+    await tester.pumpAndSettle();
+    expect(find.text('往来对象'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.arrow_back_ios_new_rounded).first);
+    await tester.pumpAndSettle();
+    expect(find.text('本月小结'), findsOneWidget);
+  });
+
   testWidgets('marking a record returned requires confirmation', (
     tester,
   ) async {
@@ -1253,7 +1633,8 @@ void main() {
     expect(find.text('体面提醒'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('record-mark-returned')));
     await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.byType(Dialog), findsOneWidget);
+    expect(find.byType(AlertDialog), findsNothing);
     expect(find.text('确认已经归还？'), findsOneWidget);
     await tester.tap(find.text('取消'));
     await tester.pumpAndSettle();
@@ -1378,6 +1759,7 @@ void main() {
     expect(find.text('搜索联系人、备注'), findsNothing);
     expect(find.text('待我还'), findsNothing);
     expect(find.text('物品在外'), findsNothing);
+    expect(find.textContaining('物品在外'), findsNothing);
     expect(find.text('已结清'), findsNothing);
     expect(find.text('已两清'), findsNothing);
     expect(
@@ -1520,6 +1902,38 @@ void main() {
     await tester.tap(find.text('退出登录').last);
     await tester.pumpAndSettle();
     expect(find.text('密码登录'), findsOneWidget);
+  });
+
+  testWidgets('logged-in profile data can be edited', (tester) async {
+    String? savedName;
+    String? savedAvatar;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: ProfileEditPage(
+          displayName: '旧昵称',
+          avatarUrl: null,
+          phone: '13800138000',
+          onBack: () {},
+          onSave: (nickName, avatarPath) async {
+            savedName = nickName;
+            savedAvatar = avatarPath;
+          },
+        ),
+      ),
+    );
+
+    expect(find.text('编辑个人资料'), findsOneWidget);
+    expect(find.text('13800138000'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('profile-nickname-field')),
+      '新昵称',
+    );
+    await tester.tap(find.byKey(const ValueKey('profile-save')));
+    await tester.pumpAndSettle();
+
+    expect(savedName, '新昵称');
+    expect(savedAvatar, isNull);
   });
 
   testWidgets('deleting the account clears local ledger data', (tester) async {
@@ -1804,8 +2218,6 @@ void main() {
           items: [coverItem],
           records: const [],
           onQuadrantChanged: (_) {},
-          syncItems: true,
-          onSyncItemsChanged: (_) {},
           onClose: () {},
           onSave: (_) {},
           initialItemName: coverItem.name,
@@ -1836,8 +2248,6 @@ void main() {
           items: [fallbackItem],
           records: [previousRecord],
           onQuadrantChanged: (_) {},
-          syncItems: true,
-          onSyncItemsChanged: (_) {},
           onClose: () {},
           onSave: (_) {},
           initialItemName: fallbackItem.name,
@@ -1854,6 +2264,40 @@ void main() {
     expect(find.text('添加图片'), findsNothing);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'repeat entry prefills contact and amount without editing old record',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final template = SampleData.records[1];
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: QuickEntryPage(
+            quadrant: QuickQuadrant.lendCash,
+            contacts: SampleData.contacts,
+            items: SampleData.items,
+            records: SampleData.records,
+            onQuadrantChanged: (_) {},
+            onClose: () {},
+            onSave: (_) {},
+            templateRecord: template,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('新增往来'), findsOneWidget);
+      expect(find.text('老周'), findsOneWidget);
+      final amountField = tester.widget<TextField>(
+        find.byKey(const ValueKey('quick-amount')),
+      );
+      expect(amountField.controller?.text, '2,000');
+    },
+  );
 
   testWidgets('compact 360px layout stays free of render overflows', (
     tester,
