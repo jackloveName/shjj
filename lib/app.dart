@@ -18,11 +18,9 @@ import 'services/api/api_client.dart';
 import 'services/app_services.dart';
 import 'services/app_session.dart';
 import 'services/app_update.dart';
-import 'services/due_notification_service.dart';
 import 'services/guest_ledger_store.dart';
 import 'services/ledger_cloud_store.dart';
 import 'services/protocol_service.dart';
-import 'services/reminder_preferences.dart';
 import 'theme.dart';
 import 'widgets/common.dart';
 import 'widgets/app_update_dialog.dart';
@@ -75,14 +73,11 @@ class _AppFlowState extends State<AppFlow> with WidgetsBindingObserver {
   final List<({AppScreen screen, MainTab tab})> _navigationStack = [];
   AppScreen _quickBackScreen = AppScreen.shell;
   final LedgerRepository _repository = LedgerRepository();
-  final DueNotificationService _notifications = DueNotificationService();
   final AppSession _session = AppSession();
   late final GuestLedgerStore _guestStore;
   late final LedgerCloudStore _cloudStore;
-  bool _notificationPermissionGranted = false;
   bool _bootstrapping = true;
-  int _reminderLeadDays = ReminderPreferences.defaultLeadDays;
-  bool _updateCheckStarted = false;
+  bool _updateCheckInFlight = false;
   final Map<String, Map<String, DateTime>> _deleted = {};
   Timer? _cloudPushTimer;
   Timer? _midnightRefreshTimer;
@@ -99,9 +94,7 @@ class _AppFlowState extends State<AppFlow> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _guestStore = GuestLedgerStore();
     _cloudStore = LedgerCloudStore(widget.services.config);
-    _notifications.setReminderLeadDays(_reminderLeadDays);
     unawaited(_bootstrap());
-    unawaited(_loadReminderPreferences());
     _scheduleLegalConsentCheck();
     _scheduleStatusRefresh();
   }
@@ -157,7 +150,6 @@ class _AppFlowState extends State<AppFlow> with WidgetsBindingObserver {
       _applySnapshot(cached ?? _sampleSnapshot);
       setState(() => _bootstrapping = false);
     }
-    unawaited(_prepareNotifications());
   }
 
   Future<void> _refreshLoggedInLedger() async {
@@ -483,9 +475,6 @@ class _AppFlowState extends State<AppFlow> with WidgetsBindingObserver {
       }
     });
     _persistLedger();
-    if (_notificationPermissionGranted) {
-      unawaited(_notifications.syncAll(_records));
-    }
     _scheduleStatusRefresh();
   }
 
@@ -497,59 +486,6 @@ class _AppFlowState extends State<AppFlow> with WidgetsBindingObserver {
     final values = _deleted[collection];
     values?.remove(key);
     if (values?.isEmpty ?? false) _deleted.remove(collection);
-  }
-
-  Future<void> _prepareNotifications() async {
-    _notifications.setReminderLeadDays(_reminderLeadDays);
-    await _notifications.initialize();
-    final granted = await _notifications.hasPermission();
-    if (mounted && granted != _notificationPermissionGranted) {
-      setState(() => _notificationPermissionGranted = granted);
-    }
-    if (granted) {
-      await _notifications.syncAll(_records);
-    }
-  }
-
-  Future<void> _loadReminderPreferences() async {
-    final days = await ReminderPreferences.load();
-    _notifications.setReminderLeadDays(days);
-    if (!mounted) return;
-    setState(() => _reminderLeadDays = days);
-    if (_notificationPermissionGranted) {
-      await _notifications.syncAll(_records);
-    }
-  }
-
-  Future<void> _setReminderLeadDays(int days) async {
-    if (days == _reminderLeadDays) return;
-    await ReminderPreferences.save(days);
-    _notifications.setReminderLeadDays(days);
-    if (!mounted) return;
-    setState(() => _reminderLeadDays = days);
-    if (_notificationPermissionGranted) {
-      await _notifications.syncAll(_records);
-    }
-    _showNoticeAfterFrame(days == 0 ? '提醒已设为当天' : '提醒已设为提前 $days 天');
-  }
-
-  Future<void> _setNotificationsEnabled(bool enabled) async {
-    if (!enabled) {
-      await _notifications.cancelAll();
-      if (!mounted) return;
-      setState(() => _notificationPermissionGranted = false);
-      _showNoticeAfterFrame('到期通知已关闭');
-      return;
-    }
-    final granted = await _notifications.requestPermission();
-    if (!mounted) return;
-    setState(() => _notificationPermissionGranted = granted);
-    if (granted) {
-      await _notifications.syncAll(_records);
-      if (mounted) _showNoticeAfterFrame('到期通知已开启');
-    } else if (mounted) {
-      _showNoticeAfterFrame('请在系统设置中允许拾花借记发送通知');
-    }
   }
 
   void _persistLedger() {
@@ -623,9 +559,6 @@ class _AppFlowState extends State<AppFlow> with WidgetsBindingObserver {
       _templateRecord = null;
     });
     _persistLedger();
-    if (_notificationPermissionGranted) {
-      unawaited(_notifications.syncAll(_records));
-    }
     if (existing == null) {
       _openShell(MainTab.home, notice: '已记下 · 与${entry.contactName}的往来');
     } else {
@@ -691,9 +624,6 @@ class _AppFlowState extends State<AppFlow> with WidgetsBindingObserver {
       }
     });
     _persistLedger();
-    if (_notificationPermissionGranted) {
-      unawaited(_notifications.syncRecord(updated));
-    }
     _showNoticeAfterFrame('已续借至 $dateLabel');
   }
 
@@ -718,7 +648,6 @@ class _AppFlowState extends State<AppFlow> with WidgetsBindingObserver {
       }
     });
     _persistLedger();
-    unawaited(_notifications.cancelFor(record));
     _showNoticeAfterFrame(switch (type) {
       SettlementType.returned => '已拾回 · ${record.title} 已归还',
       SettlementType.offsetByFavor => '已抵消 · 这段往来暖和地两清了',
@@ -985,13 +914,13 @@ class _AppFlowState extends State<AppFlow> with WidgetsBindingObserver {
       _screen = AppScreen.shell;
       _tab = MainTab.home;
     });
+    _scheduleUpdateCheck();
     if (previousImages.any(_isLocalMediaPath)) {
       Future<void>.delayed(const Duration(seconds: 5), () {
         _cleanupMedia(previousImages);
       });
     }
     _persistLedger();
-    unawaited(_notifications.cancelFor(record));
     showNotice(
       context,
       '已删除「${record.title}」',
@@ -1011,9 +940,6 @@ class _AppFlowState extends State<AppFlow> with WidgetsBindingObserver {
           _selectedRecord = record;
         });
         _persistLedger();
-        if (_notificationPermissionGranted) {
-          unawaited(_notifications.syncRecord(record));
-        }
       },
     );
   }
@@ -1036,7 +962,6 @@ class _AppFlowState extends State<AppFlow> with WidgetsBindingObserver {
     if (!mounted) return;
     _openShell(MainTab.home);
     await _pullCloud(merge: false);
-    _scheduleUpdateCheck();
   }
 
   Future<void> _enterGuestMode() async {
@@ -1131,7 +1056,6 @@ class _AppFlowState extends State<AppFlow> with WidgetsBindingObserver {
       _screen = AppScreen.login;
       _tab = MainTab.home;
     });
-    unawaited(_notifications.syncAll(const []));
     _showNoticeAfterFrame('账号已注销，本机账本数据已清除');
   }
 
@@ -1144,7 +1068,6 @@ class _AppFlowState extends State<AppFlow> with WidgetsBindingObserver {
       _editingRecord = null;
       _templateRecord = null;
     });
-    unawaited(_prepareNotifications());
     _scheduleUpdateCheck();
     if (notice != null) {
       _showNoticeAfterFrame(notice);
@@ -1170,6 +1093,9 @@ class _AppFlowState extends State<AppFlow> with WidgetsBindingObserver {
         _tab = fallbackTab;
       }
     });
+    if (_screen == AppScreen.shell && _tab == MainTab.home) {
+      _scheduleUpdateCheck();
+    }
   }
 
   void _handleSystemBack() {
@@ -1196,29 +1122,45 @@ class _AppFlowState extends State<AppFlow> with WidgetsBindingObserver {
     }
     if (_screen != AppScreen.shell) {
       setState(() => _screen = AppScreen.shell);
+      if (_tab == MainTab.home) {
+        _scheduleUpdateCheck();
+      }
     }
   }
 
   void _scheduleUpdateCheck() {
-    if (_updateCheckStarted) return;
-    _updateCheckStarted = true;
+    if (_updateCheckInFlight || _session.user?.borrowFlag != 1) return;
+    _updateCheckInFlight = true;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      AppUpdateInfo? info;
       try {
-        info = await widget.services.checkForUpdate();
+        final info = await widget.services.checkForUpdate();
+        if (!mounted || info == null) return;
+        await _showUpdateInfo(info);
       } on Object {
-        return;
-      }
-      if (!mounted || info == null) return;
-      final result = await showAppUpdateDialog(
-        context: context,
-        info: info,
-        installer: widget.services.updateInstallerService,
-      );
-      if (result == AppUpdateDialogResult.dismissed && !info.force) {
-        await widget.services.updates.skipForToday(info.latestVersion);
+        // Automatic checks are intentionally silent.
+      } finally {
+        _updateCheckInFlight = false;
       }
     });
+  }
+
+  void _changeTab(MainTab tab) {
+    setState(() => _tab = tab);
+    if (tab == MainTab.home) {
+      _scheduleUpdateCheck();
+    }
+  }
+
+  Future<void> _showUpdateInfo(AppUpdateInfo info) async {
+    if (!mounted) return;
+    final result = await showAppUpdateDialog(
+      context: context,
+      info: info,
+      installer: widget.services.updateInstallerService,
+    );
+    if (result == AppUpdateDialogResult.dismissed && !info.force) {
+      await widget.services.updates.skipForToday(info.latestVersion);
+    }
   }
 
   void _openQuick([QuickQuadrant quadrant = QuickQuadrant.lendItem]) {
@@ -1260,6 +1202,9 @@ class _AppFlowState extends State<AppFlow> with WidgetsBindingObserver {
       _editingRecord = null;
       _templateRecord = null;
     });
+    if (_screen == AppScreen.shell && _tab == MainTab.home) {
+      _scheduleUpdateCheck();
+    }
   }
 
   Future<void> _showAddItemRequiredDialog() async {
@@ -1424,7 +1369,7 @@ class _AppFlowState extends State<AppFlow> with WidgetsBindingObserver {
         contacts: _contacts,
         homeFilter: _homeFilter,
         darkMode: widget.darkMode,
-        onTabChanged: (tab) => setState(() => _tab = tab),
+        onTabChanged: _changeTab,
         onQuickAdd: _openQuick,
         onQuickAction: _openQuick,
         onFilterChanged: (filter) => setState(() => _homeFilter = filter),
@@ -1442,10 +1387,6 @@ class _AppFlowState extends State<AppFlow> with WidgetsBindingObserver {
           _pushScreen(AppScreen.itemCreate, tab: MainTab.items);
         },
         onOpenReminder: _showReminder,
-        notificationsEnabled: _notificationPermissionGranted,
-        onNotificationsChanged: _setNotificationsEnabled,
-        reminderLeadDays: _reminderLeadDays,
-        onReminderLeadDaysChanged: _setReminderLeadDays,
         onOpenContacts: _openContacts,
         onEditProfile: _openProfileEdit,
         onOpenPrivacyPolicy: () =>
@@ -1648,10 +1589,6 @@ class _MainShell extends StatelessWidget {
     required this.onOpenItem,
     required this.onAddItem,
     required this.onOpenReminder,
-    required this.notificationsEnabled,
-    required this.onNotificationsChanged,
-    required this.reminderLeadDays,
-    required this.onReminderLeadDaysChanged,
     required this.onOpenContacts,
     required this.onEditProfile,
     required this.onOpenPrivacyPolicy,
@@ -1679,10 +1616,6 @@ class _MainShell extends StatelessWidget {
   final ValueChanged<LibraryItem> onOpenItem;
   final VoidCallback onAddItem;
   final ValueChanged<BorrowRecord> onOpenReminder;
-  final bool notificationsEnabled;
-  final ValueChanged<bool> onNotificationsChanged;
-  final int reminderLeadDays;
-  final ValueChanged<int> onReminderLeadDaysChanged;
   final VoidCallback onOpenContacts;
   final VoidCallback onEditProfile;
   final VoidCallback onOpenPrivacyPolicy;
@@ -1732,10 +1665,6 @@ class _MainShell extends StatelessWidget {
             loggedIn: loggedIn,
             contactCount: contacts.length,
             darkMode: darkMode,
-            notificationsEnabled: notificationsEnabled,
-            onNotificationsChanged: onNotificationsChanged,
-            reminderLeadDays: reminderLeadDays,
-            onReminderLeadDaysChanged: onReminderLeadDaysChanged,
             onOpenContacts: onOpenContacts,
             onEditProfile: onEditProfile,
             onOpenPrivacyPolicy: onOpenPrivacyPolicy,

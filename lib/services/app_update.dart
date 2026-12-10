@@ -14,7 +14,7 @@ class AppUpdateInfo {
     required this.downloadUrl,
     required this.notes,
     required this.force,
-    required this.androidWay,
+    this.androidWay = AppUpdateWay.browser,
     required this.platform,
   });
 

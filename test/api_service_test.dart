@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shjj/services/app_session.dart';
 import 'package:shjj/services/api/api_settings.dart';
 import 'package:shjj/services/api/api_client.dart';
 import 'package:shjj/services/api/auth_api.dart';
@@ -43,6 +44,16 @@ void main() {
     expect(text, contains('联系：${ApiSettings.contactEmail}'));
     expect(text, isNot(contains('<p>')));
   });
+
+  test(
+    'remote user profile parses borrowFlag from numeric and string values',
+    () {
+      expect(RemoteUserProfile.fromJson({'borrowFlag': 1}).borrowFlag, 1);
+      expect(RemoteUserProfile.fromJson({'borrow_flag': '1'}).borrowFlag, 1);
+      expect(RemoteUserProfile.fromJson({'borrowFlag': 0}).borrowFlag, 0);
+      expect(RemoteUserProfile.fromJson({'nickName': '用户'}).borrowFlag, isNull);
+    },
+  );
 
   test('legal operator and email follow the target platform', () {
     expect(ApiSettings.operatorNameFor(TargetPlatform.iOS), 'Cindy Siemers');

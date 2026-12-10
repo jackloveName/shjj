@@ -1869,15 +1869,6 @@ void main() {
     expect(find.text('返回登录页，账本仍会保留'), findsNothing);
     expect(find.text('清除账号账本并退出账号'), findsNothing);
     expect(find.text('深墨与提亮青瓷的另一套账本'), findsNothing);
-    await tester.ensureVisible(find.text('提醒偏好'));
-    await tester.tap(find.text('提醒偏好'));
-    await tester.pumpAndSettle();
-    expect(find.text('当天提醒'), findsOneWidget);
-    expect(find.text('提前 7 天'), findsOneWidget);
-    await tester.tap(find.text('提前 3 天'));
-    await tester.pumpAndSettle();
-    expect(find.text('提前 3 天'), findsOneWidget);
-
     await tester.ensureVisible(find.text('隐私政策'));
     await tester.tap(find.text('隐私政策'));
     await tester.pumpAndSettle();

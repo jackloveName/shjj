@@ -30,7 +30,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  test('android in-app forced update parses progress mode fields', () async {
+  test('android forced update parses version fields', () async {
     final service = AppUpdateService(
       _UpdateConfigApi({
         'androidVersion': '1.10.0',
@@ -70,7 +70,6 @@ void main() {
     expect(info, isNotNull);
     expect(info!.notes, 'iOS 单独更新文案');
     expect(info.downloadUrl, contains('apps.apple.com'));
-    expect(info.androidWay, AppUpdateWay.browser);
     expect(info.platform, AppUpdatePlatform.ios);
   });
 
@@ -89,8 +88,8 @@ void main() {
 
     final info = await service.check(manual: true);
     expect(info, isNotNull);
-    expect(info!.androidWay, AppUpdateWay.browser);
-    expect(info.force, isFalse);
+    expect(info!.force, isFalse);
+    expect(info.androidWay, AppUpdateWay.browser);
   });
 
   test(

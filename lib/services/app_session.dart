@@ -27,6 +27,16 @@ class RemoteUserProfile {
   final String? avatarUrl;
   final Map<String, dynamic> raw;
 
+  int? get borrowFlag {
+    for (final key in const ['borrowFlag', 'borrow_flag']) {
+      final value = raw[key];
+      if (value is num) return value.toInt();
+      final parsed = int.tryParse(value?.toString().trim() ?? '');
+      if (parsed != null) return parsed;
+    }
+    return null;
+  }
+
   factory RemoteUserProfile.fromJson(dynamic value) {
     final raw = _findMap(value) ?? <String, dynamic>{};
     final nickName = _field(raw, const [
@@ -81,6 +91,8 @@ class RemoteUserProfile {
           'userName',
           'avatarUrl',
           'pic',
+          'borrowFlag',
+          'borrow_flag',
         }.contains(key),
       )) {
         return map;

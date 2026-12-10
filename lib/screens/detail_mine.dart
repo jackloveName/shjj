@@ -6,7 +6,6 @@ import 'package:flutter/services.dart';
 import '../data/ledger_logic.dart';
 import '../models.dart';
 import '../services/image_attachment_service.dart';
-import '../services/reminder_preferences.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/ledger_photo_gallery.dart';
@@ -2206,10 +2205,6 @@ class MinePage extends StatelessWidget {
     required this.loggedIn,
     required this.contactCount,
     required this.darkMode,
-    required this.notificationsEnabled,
-    required this.onNotificationsChanged,
-    required this.reminderLeadDays,
-    required this.onReminderLeadDaysChanged,
     required this.onOpenContacts,
     required this.onEditProfile,
     required this.onOpenPrivacyPolicy,
@@ -2225,10 +2220,6 @@ class MinePage extends StatelessWidget {
   final bool loggedIn;
   final int contactCount;
   final bool darkMode;
-  final bool notificationsEnabled;
-  final ValueChanged<bool> onNotificationsChanged;
-  final int reminderLeadDays;
-  final ValueChanged<int> onReminderLeadDaysChanged;
   final VoidCallback onOpenContacts;
   final VoidCallback onEditProfile;
   final VoidCallback onOpenPrivacyPolicy;
@@ -2270,18 +2261,6 @@ class MinePage extends StatelessWidget {
             const SectionHeader(title: '账号与安全'),
             _SettingsCard(
               children: [
-                SettingsSwitchRow(
-                  icon: Icons.notifications_none_rounded,
-                  title: '到期通知',
-                  value: notificationsEnabled,
-                  onChanged: onNotificationsChanged,
-                ),
-                SettingsActionRow(
-                  icon: Icons.notifications_active_outlined,
-                  title: '提醒偏好',
-                  value: ReminderPreferences.label(reminderLeadDays),
-                  onTap: () => _showReminderPreferences(context),
-                ),
                 SettingsActionRow(
                   icon: Icons.privacy_tip_outlined,
                   title: '隐私政策',
@@ -2323,98 +2302,6 @@ class MinePage extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  Future<void> _showReminderPreferences(BuildContext context) async {
-    final selected = await showModalBottomSheet<int>(
-      context: context,
-      backgroundColor: context.card,
-      builder: (sheetContext) => SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 22),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: context.line,
-                    borderRadius: BorderRadius.circular(3),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 17),
-              Text(
-                '提醒偏好',
-                style: AppTextStyles.serif(fontSize: 21, color: context.ink),
-              ),
-              const SizedBox(height: 5),
-              Text(
-                '提前几天提醒你，提醒时间固定为上午 9:00。',
-                style: AppTextStyles.sans(
-                  fontSize: 11,
-                  color: context.ink3,
-                  height: 1.7,
-                ),
-              ),
-              const SizedBox(height: 14),
-              ...ReminderPreferences.options.map(
-                (days) => Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Material(
-                    color: days == reminderLeadDays
-                        ? context.jadeSoft
-                        : context.card2,
-                    borderRadius: BorderRadius.circular(13),
-                    child: InkWell(
-                      onTap: () => Navigator.pop(sheetContext, days),
-                      borderRadius: BorderRadius.circular(13),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 13,
-                        ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                ReminderPreferences.label(days),
-                                style: AppTextStyles.sans(
-                                  fontSize: 13,
-                                  fontWeight: days == reminderLeadDays
-                                      ? FontWeight.w600
-                                      : FontWeight.w400,
-                                  color: days == reminderLeadDays
-                                      ? context.jade
-                                      : context.ink2,
-                                ),
-                              ),
-                            ),
-                            if (days == reminderLeadDays)
-                              Icon(
-                                Icons.check_circle_rounded,
-                                size: 18,
-                                color: context.jade,
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-    if (selected != null && context.mounted && selected != reminderLeadDays) {
-      onReminderLeadDaysChanged(selected);
-    }
   }
 
   Future<void> _confirmLogout(BuildContext context) async {
@@ -2538,26 +2425,12 @@ class MinePage extends StatelessWidget {
 }
 
 enum LegalDocumentType {
-  privacy(
-    title: '隐私政策',
-    body:
-        '拾花借记使用手机号账号服务。你创建的物品、借还记录、联系人和相关图片会保存到你的账号，并可在登录同一账号的设备上恢复。\n\n'
-        '本机仅保留必要的登录态和离线缓存。游客模式下录入的数据只在本次使用期间保留，登录后才会迁移到你的账号。\n\n'
-        '通知权限仅用于到期提醒，不会用于营销推送。\n\n'
-        '正式发布前，本页面将替换为经过审核的完整隐私政策文本。',
-  ),
-  agreement(
-    title: '平台注册协议',
-    body:
-        '使用拾花借记前，请确认你已阅读并同意平台注册协议。\n\n'
-        '当前版本使用手机号登录，借还、物品、联系人与图片会保存到你的账号。\n\n'
-        '正式发布前，本页面将替换为经过审核的完整平台注册协议文本。',
-  );
+  privacy(title: '隐私政策'),
+  agreement(title: '平台注册协议');
 
-  const LegalDocumentType({required this.title, required this.body});
+  const LegalDocumentType({required this.title});
 
   final String title;
-  final String body;
 }
 
 class LegalDocumentPage extends StatefulWidget {
